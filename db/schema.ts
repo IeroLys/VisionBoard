@@ -1,5 +1,7 @@
 import { relations } from "drizzle-orm";
-import { pgTable, text, timestamp, boolean, index, primaryKey } from "drizzle-orm/pg-core";
+import { pgEnum, pgTable, text, timestamp, boolean, index, primaryKey, uniqueIndex } from "drizzle-orm/pg-core";
+
+export const projectRole = pgEnum("project_role", ["editor", "viewer"]);
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -104,7 +106,6 @@ export const project = pgTable(
       .$defaultFn(() => crypto.randomUUID()),
     title: text("title").notNull(),
     description: text("description").default("").notNull(),
-    inviteToken: text("invite_token").unique(),
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
@@ -126,10 +127,30 @@ export const projectMembers = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    role: projectRole("role").default("editor").notNull(),
   },
   (table) => [
     primaryKey({ columns: [table.projectId, table.userId] }),
   ]
+);
+
+export const projectInvitations = pgTable(
+  "project_invitations",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => project.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    role: projectRole("role").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("project_invitations_token_hash_idx").on(table.tokenHash),
+    index("project_invitations_project_id_idx").on(table.projectId),
+  ],
 );
 
 export const canvas = pgTable(
@@ -171,6 +192,7 @@ export const projectRelations = relations(project, ({ one, many }) => ({
   user: one(user, { fields: [project.userId], references: [user.id] }),
   canvases: many(canvas),
   members: many(projectMembers),
+  invitations: many(projectInvitations),
 }));
 
 export const projectMembersRelations = relations(projectMembers, ({ one }) => ({
@@ -181,6 +203,13 @@ export const projectMembersRelations = relations(projectMembers, ({ one }) => ({
   user: one(user, {
     fields: [projectMembers.userId],
     references: [user.id],
+  }),
+}));
+
+export const projectInvitationsRelations = relations(projectInvitations, ({ one }) => ({
+  project: one(project, {
+    fields: [projectInvitations.projectId],
+    references: [project.id],
   }),
 }));
 
@@ -197,5 +226,6 @@ export const taskRelations = relations(task, ({ one }) => ({
 }));
 
 export type Project = typeof project.$inferSelect;
+export type ProjectMemberRole = (typeof projectRole.enumValues)[number];
 export type Canvas = typeof canvas.$inferSelect;
 export type Task = typeof task.$inferSelect;

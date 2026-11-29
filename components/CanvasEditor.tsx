@@ -26,12 +26,14 @@ export default function CanvasEditor({
   canvasId, 
   canvasTitle: initialTitle, 
   initialTasks,
-  projectId
+  projectId,
+  readOnly = false,
 }: { 
   canvasId: string; 
   canvasTitle: string; 
   initialTasks: TodoTask[]; 
   projectId: string;
+  readOnly?: boolean;
 }) {
   const [isTodoOpen, setIsTodoOpen] = useState(true);
   const [isDrawing, setIsDrawing] = useState(false);
@@ -132,7 +134,7 @@ export default function CanvasEditor({
   }, []);
 
   const startDrawing = (e: MouseEvent<HTMLCanvasElement>) => {
-    if (activeTool !== "pen") return;
+    if (readOnly || activeTool !== "pen") return;
     setIsZoomAnimating(false);
     if (!ctx) return;
     ctx.beginPath();
@@ -208,12 +210,12 @@ export default function CanvasEditor({
             <canvas
               ref={canvasRef}
               className="absolute inset-0 w-full h-full"
-              onMouseDown={startDrawing}
-              onMouseMove={draw}
-              onMouseUp={stopDrawing}
-              onMouseLeave={stopDrawing}
+              onMouseDown={readOnly ? undefined : startDrawing}
+              onMouseMove={readOnly ? undefined : draw}
+              onMouseUp={readOnly ? undefined : stopDrawing}
+              onMouseLeave={readOnly ? undefined : stopDrawing}
             />
-            <div className="absolute inset-0">
+            <div className="absolute inset-0" style={readOnly ? { pointerEvents: "none" } : undefined}>
               {objects.map((obj) => (
                 <ObjectWrapper
                   key={obj.id}
@@ -242,7 +244,7 @@ export default function CanvasEditor({
           </button>
 
           <div className="p-4 border-b border-main/10">
-            {isEditingTitle ? (
+            {isEditingTitle && !readOnly ? (
               <div className="flex flex-col gap-2">
                 <input
                   type="text"
@@ -270,11 +272,12 @@ export default function CanvasEditor({
             ) : (
               <div 
                 onClick={() => {
+                  if (readOnly) return;
                   setEditTitleValue(title);
                   setIsEditingTitle(true);
                 }}
-                className="bg-[#9FCEFF] rounded-[15px] px-4 py-2 text-center cursor-pointer hover:bg-[#7cb2eb] transition-colors"
-                title="Нажмите, чтобы изменить название"
+                className={`bg-[#9FCEFF] rounded-[15px] px-4 py-2 text-center ${readOnly ? "" : "cursor-pointer hover:bg-[#7cb2eb] transition-colors"}`}
+                title={readOnly ? "Только просмотр" : "Нажмите, чтобы изменить название"}
               >
                 <h2 className="text-[18px] font-['Inter'] font-medium text-black truncate">
                   {title}
@@ -285,7 +288,7 @@ export default function CanvasEditor({
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 pb-0">
-             <TodoCard canvasId={canvasId} initialTasks={initialTasks} hideToggle={true} isCanvasPage={true} hideProgress={true} />
+             <TodoCard canvasId={canvasId} initialTasks={initialTasks} hideToggle={true} isCanvasPage={true} hideProgress={true} readOnly={readOnly} />
           </div>
 
           <div className="p-4 border-t border-main/10 shrink-0">
@@ -318,6 +321,7 @@ export default function CanvasEditor({
           <ArrowLeft size={20} />
         </Link>
 
+        {!readOnly && <>
         <div className="w-px h-6 bg-white/30"></div>
 
         <button className="p-2 bg-white rounded-md shadow-sm text-black"><MousePointer2 size={20} /></button>
@@ -335,6 +339,7 @@ export default function CanvasEditor({
         <button className="p-2 hover:bg-white/20 rounded-md transition-colors text-white" title="Комментарии">
           <MessageCircle size={20} />
         </button>
+        </>}
 
         <div className="w-px h-6 bg-white/30"></div>
         
