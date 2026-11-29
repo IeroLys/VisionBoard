@@ -17,20 +17,18 @@ export default function InviteModal({
   const [copied, setCopied] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [members, setMembers] = useState<any[]>([]); // Пока any, потом типизируем
+  const [members, setMembers] = useState<any[]>([]); 
 
   useEffect(() => {
     const generate = async () => {
       setLoading(true);
       
-      // 1. Генерируем токен
       const result = await generateInviteToken(projectId);
       
       if (result.ok && result.data) {
         const baseUrl = window.location.origin;
         setLink(`${baseUrl}/invite?token=${result.data}&title=${encodeURIComponent(projectTitle)}`);
 
-        // 2. Загружаем участников по этому токену
         const projectWithMembers = await getProjectWithMembersByToken(result.data);
         if (projectWithMembers) {
           setMembers(projectWithMembers.members || []);
@@ -100,7 +98,6 @@ export default function InviteModal({
           {error && <p className="text-red-500 text-[14px] text-center">{error}</p>}
         </div>
 
-        {/* Список участников */}
         <div className="flex flex-col gap-2">
           <label className="text-[20px] text-black font-['Inter']">Участники проекта:</label>
           
@@ -118,7 +115,6 @@ export default function InviteModal({
                     key={member.userId} 
                     className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors cursor-default shrink-0 border-b border-gray-100 last:border-0"
                   >
-                    {/* Аватарка (если есть image, иначе первая буква имени) */}
                     <div className="w-10 h-10 rounded-full bg-main flex items-center justify-center text-white text-lg font-bold shrink-0 overflow-hidden">
                       {member.user.image ? (
                         <img src={member.user.image} alt={member.user.name} className="w-full h-full object-cover" />
@@ -126,7 +122,6 @@ export default function InviteModal({
                         member.user.name?.charAt(0).toUpperCase() || "?"
                       )}
                     </div>
-                    {/* Имя и email */}
                     <div className="flex flex-col min-w-0">
                       <span className="text-[16px] text-black font-['Inter'] truncate">
                         {member.user.name}

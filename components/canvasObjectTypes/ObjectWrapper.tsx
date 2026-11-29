@@ -1,44 +1,58 @@
 import type { CanvasObject } from "./types";
 import TestCircleObject from "./TestCircleObject";
 import TestRectangleObject from "./TestRectangleObject";
+import TextObject from "./TextObject";
 
 type Props = {
   obj: CanvasObject;
   isSelected: boolean;
   onSelect: () => void;
   onDelete: () => void;
+  onEditText?: () => void;
 };
 
-
-{/* Обертка для любых объектов. Добавляет возможность выделения и удаления */}
-function renderContent(obj: CanvasObject) {
+function renderContent(obj: CanvasObject, onEditText?: () => void) {
   switch (obj.type) {
     case "testCircle":
       return <TestCircleObject obj={obj} />;
     case "testRectangle":
       return <TestRectangleObject obj={obj} />;
+    case "text":
+      return (
+        <div onDoubleClick={onEditText} style={{ cursor: "pointer" }}>
+          <TextObject obj={obj} />
+        </div>
+      );
     default:
       const _: never = obj;
       return _;
   }
 }
 
-export default function ObjectWrapper({ obj, isSelected, onSelect, onDelete }: Props) {
+export default function ObjectWrapper({ 
+  obj, 
+  isSelected, 
+  onSelect, 
+  onDelete, 
+  onEditText 
+}: Props) {
+  const isText = obj.type === "text";
+
   return (
     <div
       style={{
         position: "absolute",
         left: obj.x,
         top: obj.y,
-        width: obj.width,
-        height: obj.height,
+        width: isText ? "auto" : obj.width,
+        height: isText ? "auto" : obj.height,
       }}
       onMouseDown={(e) => {
         e.stopPropagation();
         onSelect();
       }}
     >
-      {renderContent(obj)}
+      {renderContent(obj, onEditText)}
 
       {isSelected && (
         <>
@@ -71,6 +85,7 @@ export default function ObjectWrapper({ obj, isSelected, onSelect, onDelete }: P
               justifyContent: "center",
               fontSize: 14,
               lineHeight: 1,
+              color: "white",
             }}
           >
             ✕
