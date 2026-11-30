@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { CanvasObject } from "./types";
 import TestCircleObject from "./TestCircleObject";
 import TestRectangleObject from "./TestRectangleObject";
@@ -8,6 +9,8 @@ type Props = {
   isSelected: boolean;
   onSelect: () => void;
   onDelete: () => void;
+  onDragStart: (e: React.MouseEvent) => void;
+  onDragEnd: () => void; 
 };
 
 
@@ -26,7 +29,8 @@ function renderContent(obj: CanvasObject) {
   }
 }
 
-export default function ObjectWrapper({ obj, isSelected, onSelect, onDelete }: Props) {
+export default function ObjectWrapper({ obj, isSelected, onSelect, onDelete, onDragStart, onDragEnd }: Props) {
+  const [isDragging, setIsDragging] = useState(false);
   return (
     <div
       style={{
@@ -35,10 +39,17 @@ export default function ObjectWrapper({ obj, isSelected, onSelect, onDelete }: P
         top: obj.y,
         width: obj.width,
         height: obj.height,
+        cursor: isDragging ? "grabbing" : "grab"
       }}
       onMouseDown={(e) => {
         e.stopPropagation();
         onSelect();
+        onDragStart(e);
+        setIsDragging(true);
+      }}
+      onMouseUp={() => {
+        onDragEnd();
+        setIsDragging(false);
       }}
     >
       {renderContent(obj)}
