@@ -6,7 +6,7 @@ import DOMPurify from "dompurify";
 import {
   ArrowLeft, MousePointer2, Pencil, Type, Image as ImageIcon,
   Square, MessageCircle, Check, X, ChevronsRight, ChevronsLeft,
-  Minus, Plus, Bold, Italic, Underline
+  Minus, Plus, Bold, Italic, Underline, Eraser
 } from "lucide-react";
 import TodoCard, { type TodoTask } from "@/components/todo-card";
 import { renameCanvas } from "@/lib/actions/canvases";
@@ -16,12 +16,24 @@ import type { CanvasObject } from "@/components/canvasObjectTypes/types";
 declare global {
   interface Window {
     textTooltipTimer: ReturnType<typeof setTimeout>;
+    brushTooltipTimer: ReturnType<typeof setTimeout>;
   }
 }
 
 const SANITIZE_CONFIG: { ALLOWED_TAGS: string[]; ALLOWED_ATTR: string[] } = {
   ALLOWED_TAGS: ["span", "br", "b", "i", "u", "strong", "em", "div", "p"],
   ALLOWED_ATTR: ["style"],
+};
+
+const COLORS = [
+  "#000000", "#8B4513", "#808080", "#FF0000", "#FFA500", "#FFD700",
+  "#90EE90", "#008000", "#87CEEB", "#0000FF", "#8A2BE2", "#FFC0CB"
+];
+
+type Line = {
+  points: { x: number; y: number }[];
+  color: string;
+  size: number;
 };
 
 export default function CanvasEditor({
@@ -44,6 +56,7 @@ export default function CanvasEditor({
   const [titleError, setTitleError] = useState("");
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const [ctx, setCtx] = useState<CanvasRenderingContext2D | null>(null);
 
   const MIN_PERCENT = 20;
@@ -61,8 +74,12 @@ export default function CanvasEditor({
     window.setTimeout(() => setIsZoomAnimating(false), 220);
   };
 
-  type Tool = "hand" | "pen" | "text";
+  type Tool = "hand" | "pen" | "text" | "eraser";
   const [activeTool, setActiveTool] = useState<Tool>("hand");
+
+  const [brushColor, setBrushColor] = useState("#000000");
+  const [brushSize, setBrushSize] = useState(3);
+  const [showBrushTooltip, setShowBrushTooltip] = useState(false);
 
   const [textSettings, setTextSettings] = useState({
     fontSize: 24,
@@ -72,7 +89,6 @@ export default function CanvasEditor({
   });
   
   const [fontSizeInput, setFontSizeInput] = useState("24");
-  
   const [showTextTooltip, setShowTextTooltip] = useState(false);
 
   const [textInput, setTextInput] = useState<{
@@ -87,21 +103,121 @@ export default function CanvasEditor({
   const [isPanning, setIsPanning] = useState(false);
   const panStart = useRef({ x: 0, y: 0, panX: 0, panY: 0 });
 
-  const [objects, setObjects] = useState<CanvasObject[]>([
-    { id: "circle-1", type: "testCircle", x: 200, y: 200, width: 120, height: 120 },
-    { id: "rect-1", type: "testRectangle", x: 400, y: 300, width: 150, height: 100 },
-  ]);
+  const [objects, setObjects] = useState<CanvasObject[]>([]);
+  const [lines, setLines] = useState<Line[]>([]);
+  const [isLoaded, setIsLoaded] = useState(false); 
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const textareaRef = useRef<HTMLDivElement>(null);
   const htmlRef = useRef<string>("");
   const ignoreBlurRef = useRef(false); 
 
+  const currentLine = useRef<Line | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(`canvas-data-${canvasId}`);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        setObjects(parsed.objects || []);
+        setLines((parsed.lines || []).filter((l: any) => l !== null && l.points));
+      } else {
+        setObjects([
+          { id: "circle-1", type: "testCircle", x: 200, y: 200, width: 120, height: 120 },
+          { id: "rect-1", type: "testRectangle", x: 400, y: 300, width: 150, height: 100 },
+        ]);
+      }
+    } catch (e) {
+      console.error("Ошибка загрузки данных:", e);
+    }
+    setIsLoaded(true); 
+  }, [canvasId]);
+
+  useEffect(() => {
+    if (!isLoaded) return; 
+    try {
+      localStorage.setItem(`canvas-data-${canvasId}`, JSON.stringify({ objects, lines }));
+    } catch (e) {
+      console.error("Ошибка сохранения данных:", e);
+    }
+  }, [objects, lines, canvasId, isLoaded]);
+
+  useEffect(() => {
+    const handleResize = () => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const parent = canvas.parentElement;
+      if (parent) {
+        canvas.width = parent.clientWidth;
+        canvas.height = parent.clientHeight;
+      }
+    };
+
+    handleResize();
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
+
+  useEffect(() => {
+    redrawCanvas();
+  }, [lines, pan, zoom, ctx]);
+
+  useEffect(() => {
+    if (canvasRef.current) {
+      const context = canvasRef.current.getContext("2d");
+      if (context) {
+        context.lineCap = "round";
+        context.lineJoin = "round";
+        setCtx(context);
+      }
+    }
+  }, []);
+
+  const redrawCanvas = () => {
+    if (!ctx || !canvasRef.current) return;
+    const canvas = canvasRef.current;
+    
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    ctx.save();
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-canvas.width / 2 + pan.x, -canvas.height / 2 + pan.y);
+
+    lines.forEach(line => {
+      if (!line || !line.points || line.points.length < 1) return;
+      
+      ctx.beginPath();
+      ctx.strokeStyle = line.color;
+      ctx.lineWidth = line.size;
+      ctx.moveTo(line.points[0].x, line.points[0].y);
+      for (let i = 1; i < line.points.length; i++) {
+        ctx.lineTo(line.points[i].x, line.points[i].y);
+      }
+      ctx.stroke();
+    });
+
+    if (currentLine.current && currentLine.current.points.length > 0) {
+      ctx.beginPath();
+      ctx.strokeStyle = currentLine.current.color;
+      ctx.lineWidth = currentLine.current.size;
+      ctx.moveTo(currentLine.current.points[0].x, currentLine.current.points[0].y);
+      for (let i = 1; i < currentLine.current.points.length; i++) {
+        ctx.lineTo(currentLine.current.points[i].x, currentLine.current.points[i].y);
+      }
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  };
+
   useEffect(() => {
     setFontSizeInput(textSettings.fontSize.toString());
   }, [textSettings.fontSize]);
 
   const handlePanStart = (e: React.MouseEvent<HTMLDivElement>) => {
+    if ((activeTool === "pen" || activeTool === "eraser") && e.button === 0) return;
+    
     setSelectedId(null);
     const isLeftHand = e.button === 0 && activeTool === "hand";
     const isMiddle = e.button === 1;
@@ -126,15 +242,18 @@ export default function CanvasEditor({
   };
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (activeTool === "pen" || activeTool === "eraser") return;
+
     if (textInput.visible) {
       handleSaveText();
       return;
     }
 
     if (activeTool === "text") {
-      const rect = e.currentTarget.getBoundingClientRect();
-      const x = (e.clientX - rect.left) / zoom - pan.x / zoom;
-      const y = (e.clientY - rect.top) / zoom - pan.y / zoom;
+      const rect = containerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const x = (e.clientX - rect.left - pan.x) / zoom;
+      const y = (e.clientY - rect.top - pan.y) / zoom;
 
       htmlRef.current = "";
       setTextInput({ visible: true, x, y, value: "" });
@@ -298,45 +417,125 @@ export default function CanvasEditor({
     }, 0);
   };
 
-  useEffect(() => {
-    if (canvasRef.current) {
-      const context = canvasRef.current.getContext("2d");
-      if (context) {
-        context.lineCap = "round";
-        context.lineJoin = "round";
-        context.strokeStyle = "#000";
-        context.lineWidth = 3;
-        setCtx(context);
-      }
-    }
-  }, []);
-
-  const startDrawing = (e: MouseEvent<HTMLCanvasElement>) => {
-    if (activeTool !== "pen" || !ctx) return;
-    setIsZoomAnimating(false);
-    ctx.beginPath();
-    ctx.moveTo(e.nativeEvent.offsetX, e.nativeEvent.offsetY);
-    setIsDrawing(true);
-  };
-
-  const draw = (e: MouseEvent<HTMLCanvasElement>) => {
-    if (activeTool !== "pen" || !isDrawing || !ctx) return;
-    ctx.lineTo(e.nativeEvent.offsetX, e.nativeEvent.offsetY);
-    ctx.stroke();
-  };
-
-  const stopDrawing = () => {
-    if (!ctx) return;
-    ctx.closePath();
-    setIsDrawing(false);
-  };
-
   const handleSaveTitle = async () => {
     if (!editTitleValue.trim()) { setTitleError("Название не может быть пустым"); return; }
     if (editTitleValue === title) { setIsEditingTitle(false); return; }
     const result = await renameCanvas(canvasId, editTitleValue);
     if (result.ok) { setTitle(editTitleValue); setIsEditingTitle(false); setTitleError(""); }
     else { setTitleError(result.error); }
+  };
+
+  // --- РИСОВАНИЕ И СТИРАНИЕ ---
+  const getCoords = (e: React.MouseEvent) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return { x: 0, y: 0 };
+    
+    const rect = canvas.getBoundingClientRect();
+    const rawX = e.clientX - rect.left;
+    const rawY = e.clientY - rect.top;
+    
+    const x = (rawX - canvas.width / 2) / zoom + canvas.width / 2 - pan.x / zoom;
+    const y = (rawY - canvas.height / 2) / zoom + canvas.height / 2 - pan.y / zoom;
+    
+    return { x, y };
+  };
+
+  const startDrawing = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (activeTool === "eraser") {
+      eraseAtPoint(e);
+      return;
+    }
+
+    if (activeTool !== "pen" || !ctx) return;
+    e.stopPropagation();
+    setIsZoomAnimating(false);
+    
+    const { x, y } = getCoords(e);
+    currentLine.current = {
+      points: [{ x, y }],
+      color: brushColor,
+      size: brushSize
+    };
+    setIsDrawing(true);
+  };
+
+  const draw = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (activeTool === "eraser") {
+      if (isDrawing) eraseAtPoint(e); // Стираем при движении, если зажали кнопку
+      return;
+    }
+
+    if (activeTool !== "pen" || !isDrawing || !currentLine.current) return;
+    e.stopPropagation();
+    
+    const { x, y } = getCoords(e);
+    currentLine.current.points.push({ x, y });
+    redrawCanvas();
+  };
+
+  const stopDrawing = () => {
+    if (currentLine.current && currentLine.current.points.length > 1) {
+      const lineToSave = { ...currentLine.current };
+      setLines((prev) => [...prev, lineToSave]);
+    }
+    currentLine.current = null;
+    setIsDrawing(false);
+  };
+
+  // Функция проверки, попадает ли точка в линию (расстояние от точки до отрезка)
+  const isPointNearLine = (px: number, py: number, line: Line, threshold: number) => {
+    const points = line.points;
+    for (let i = 0; i < points.length - 1; i++) {
+      const x1 = points[i].x;
+      const y1 = points[i].y;
+      const x2 = points[i + 1].x;
+      const y2 = points[i + 1].y;
+
+      const A = px - x1;
+      const B = py - y1;
+      const C = x2 - x1;
+      const D = y2 - y1;
+
+      const dot = A * C + B * D;
+      const lenSq = C * C + D * D;
+      let param = -1;
+      if (lenSq !== 0) param = dot / lenSq;
+
+      let xx, yy;
+
+      if (param < 0) {
+        xx = x1;
+        yy = y1;
+      } else if (param > 1) {
+        xx = x2;
+        yy = y2;
+      } else {
+        xx = x1 + param * C;
+        yy = y1 + param * D;
+      }
+
+      const dx = px - xx;
+      const dy = py - yy;
+      const distance = Math.sqrt(dx * dx + dy * dy);
+
+      if (distance < threshold) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const eraseAtPoint = (e: React.MouseEvent) => {
+    const { x, y } = getCoords(e);
+    
+    // Находим линии, которые нужно удалить (порог 15 пикселей)
+    setLines((prevLines) => {
+      return prevLines.filter((line) => {
+        if (!line || !line.points) return false;
+        // Если точка клика близка к какой-либо части линии — удаляем её
+        return !isPointNearLine(x, y, line, 15 / zoom); 
+      });
+    });
   };
 
   const taskCounter = initialTasks.length;
@@ -348,13 +547,39 @@ export default function CanvasEditor({
       <div className="flex flex-1 relative overflow-hidden">
 
         <div
+          ref={containerRef}
           className={`flex-1 relative overflow-hidden ${
-            activeTool === "text" ? "cursor-text" : isPanning ? "cursor-grabbing" : "cursor-crosshair"
+            activeTool === "text" ? "cursor-text" : isPanning ? "cursor-grabbing" : activeTool === "pen" ? "cursor-crosshair" : activeTool === "eraser" ? "cursor-cell" : "cursor-default"
           }`}
-          onMouseDown={handlePanStart}
-          onMouseMove={handlePanMove}
-          onMouseUp={handlePanEnd}
-          onMouseLeave={handlePanEnd}
+          onMouseDown={(e) => {
+            if (activeTool === "pen" || activeTool === "eraser") {
+              if (activeTool === "eraser") setIsDrawing(true);
+              startDrawing(e);
+            } else {
+              handlePanStart(e);
+            }
+          }}
+          onMouseMove={(e) => {
+            if (activeTool === "pen" || activeTool === "eraser") {
+              draw(e);
+            } else {
+              handlePanMove(e);
+            }
+          }}
+          onMouseUp={() => {
+            if (activeTool === "pen" || activeTool === "eraser") {
+              stopDrawing();
+            } else {
+              handlePanEnd();
+            }
+          }}
+          onMouseLeave={() => {
+            if (activeTool === "pen" || activeTool === "eraser") {
+              stopDrawing();
+            } else {
+              handlePanEnd();
+            }
+          }}
           onClick={handleCanvasClick}
         >
           <div
@@ -369,11 +594,7 @@ export default function CanvasEditor({
           >
             <canvas
               ref={canvasRef}
-              className="absolute inset-0 w-full h-full"
-              onMouseDown={startDrawing}
-              onMouseMove={draw}
-              onMouseUp={stopDrawing}
-              onMouseLeave={stopDrawing}
+              className="absolute inset-0 w-full h-full pointer-events-none"
             />
 
             <div className="absolute inset-0">
@@ -508,11 +729,71 @@ export default function CanvasEditor({
         >
           <MousePointer2 size={20} />
         </button>
-        <button
-          onClick={() => setActiveTool("pen")}
-          className={`p-2 rounded-md transition-colors ${activeTool === "pen" ? "bg-white text-[#6B78E5]" : "hover:bg-white/20 text-white"}`}
+
+        <div
+          className="relative"
+          onMouseEnter={() => {
+            clearTimeout(window.brushTooltipTimer);
+            setShowBrushTooltip(true);
+          }}
+          onMouseLeave={() => {
+            window.brushTooltipTimer = setTimeout(() => setShowBrushTooltip(false), 200);
+          }}
         >
-          <Pencil size={20} />
+          <button
+            onClick={() => setActiveTool("pen")}
+            className={`p-2 rounded-md transition-colors ${activeTool === "pen" ? "bg-white text-[#6B78E5]" : "hover:bg-white/20 text-white"}`}
+            title="Кисточка"
+          >
+            <Pencil size={20} />
+          </button>
+
+          {showBrushTooltip && (
+            <div
+              className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 bg-white rounded-[10px] shadow-xl border border-gray-200 p-3 flex flex-col gap-3 w-[180px] z-40"
+              onMouseEnter={() => clearTimeout(window.brushTooltipTimer)}
+              onMouseLeave={() => {
+                window.brushTooltipTimer = setTimeout(() => setShowBrushTooltip(false), 200);
+              }}
+            >
+              <div>
+                <span className="text-[12px] text-gray-600 mb-1 block">Цвет:</span>
+                <div className="flex flex-wrap gap-1">
+                  {COLORS.map((c) => (
+                    <button
+                      key={c}
+                      onClick={() => setBrushColor(c)}
+                      className={`w-5 h-5 rounded-full border ${brushColor === c ? 'border-main ring-2 ring-main/30' : 'border-gray-300'}`}
+                      style={{ backgroundColor: c }}
+                    />
+                  ))}
+                </div>
+              </div>
+              <div>
+                <div className="flex justify-between items-center mb-1">
+                  <span className="text-[12px] text-gray-600">Толщина:</span>
+                  <span className="text-[12px] text-black font-medium">{brushSize}px</span>
+                </div>
+                <input
+                  type="range"
+                  min="1"
+                  max="30"
+                  value={brushSize}
+                  onChange={(e) => setBrushSize(Number(e.target.value))}
+                  className="w-full accent-[#6B78E5]"
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* КНОПКА ЛАСТИКА */}
+        <button
+          onClick={() => setActiveTool("eraser")}
+          className={`p-2 rounded-md transition-colors ${activeTool === "eraser" ? "bg-white text-[#6B78E5]" : "hover:bg-white/20 text-white"}`}
+          title="Ластик"
+        >
+          <Eraser size={20} />
         </button>
 
         <div
