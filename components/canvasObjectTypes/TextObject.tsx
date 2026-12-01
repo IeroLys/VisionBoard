@@ -1,9 +1,16 @@
-// components/canvasObjectTypes/TextObject.tsx
 "use client";
 
+import DOMPurify from "dompurify";
 import type { TextObjectType } from "./types";
 
+const SANITIZE_CONFIG: { ALLOWED_TAGS: string[]; ALLOWED_ATTR: string[] } = {
+  ALLOWED_TAGS: ["span", "br", "b", "i", "u", "strong", "em", "div", "p"],
+  ALLOWED_ATTR: ["style"],
+};
+
 export default function TextObject({ obj }: { obj: TextObjectType }) {
+  const safeHtml = DOMPurify.sanitize(obj.text, SANITIZE_CONFIG);
+
   return (
     <div
       style={{
@@ -15,8 +22,7 @@ export default function TextObject({ obj }: { obj: TextObjectType }) {
         whiteSpace: "pre-wrap",
         userSelect: "none",
       }}
-    >
-      {obj.text}
-    </div>
+      dangerouslySetInnerHTML={{ __html: safeHtml }}
+    />
   );
 }

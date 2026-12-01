@@ -8,10 +8,13 @@ type Props = {
   isSelected: boolean;
   onSelect: () => void;
   onDelete: () => void;
-  onEditText?: () => void;
+  onEditText?: (e?: React.MouseEvent) => void;
 };
 
-function renderContent(obj: CanvasObject, onEditText?: () => void) {
+function renderContent(
+  obj: CanvasObject,
+  onEditText?: (e?: React.MouseEvent) => void
+) {
   switch (obj.type) {
     case "testCircle":
       return <TestCircleObject obj={obj} />;
@@ -19,7 +22,10 @@ function renderContent(obj: CanvasObject, onEditText?: () => void) {
       return <TestRectangleObject obj={obj} />;
     case "text":
       return (
-        <div onDoubleClick={onEditText} style={{ cursor: "pointer" }}>
+        <div
+          onDoubleClick={onEditText}
+          style={{ cursor: "pointer", userSelect: "none" }}
+        >
           <TextObject obj={obj} />
         </div>
       );
@@ -29,12 +35,12 @@ function renderContent(obj: CanvasObject, onEditText?: () => void) {
   }
 }
 
-export default function ObjectWrapper({ 
-  obj, 
-  isSelected, 
-  onSelect, 
-  onDelete, 
-  onEditText 
+export default function ObjectWrapper({
+  obj,
+  isSelected,
+  onSelect,
+  onDelete,
+  onEditText,
 }: Props) {
   const isText = obj.type === "text";
 
@@ -44,8 +50,8 @@ export default function ObjectWrapper({
         position: "absolute",
         left: obj.x,
         top: obj.y,
-        width: isText ? "auto" : obj.width,
-        height: isText ? "auto" : obj.height,
+        width: isText ? "max-content" : obj.width,
+        height: isText ? "max-content" : obj.height,
       }}
       onMouseDown={(e) => {
         e.stopPropagation();
@@ -54,6 +60,7 @@ export default function ObjectWrapper({
     >
       {renderContent(obj, onEditText)}
 
+      {/* Рамка и крестик теперь показываются для ВСЕХ объектов, включая текст */}
       {isSelected && (
         <>
           <div
