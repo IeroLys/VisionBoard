@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, type MouseEvent } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import Link from "next/link";
 import DOMPurify from "dompurify";
 import {
@@ -36,6 +36,34 @@ type Line = {
   size: number;
 };
 
+type ParsedData = {
+  objects?: CanvasObject[];
+  lines?: Line[];
+};
+
+// ✅ Ленивая инициализация вместо useEffect (решает ошибки set-state-in-effect и any)
+const getInitialState = <T,>(key: keyof ParsedData, fallback: T, canvasId: string): T => {
+  try {
+    const saved = localStorage.getItem(`canvas-data-${canvasId}`);
+    if (saved) {
+      const parsed = JSON.parse(saved) as ParsedData;
+      if (key === 'objects') return (parsed.objects ?? fallback) as T;
+      if (key === 'lines') {
+        const validLines = (parsed.lines ?? []).filter((l): l is Line => l !== null && l.points !== undefined);
+        return validLines as T;
+      }
+    }
+  } catch (e) {
+    console.error("Ошибка загрузки данных:", e);
+  }
+  return fallback;
+};
+
+const defaultObjects: CanvasObject[] = [
+  { id: "circle-1", type: "testCircle", x: 200, y: 200, width: 120, height: 120 },
+  { id: "rect-1", type: "testRectangle", x: 400, y: 300, width: 150, height: 100 },
+];
+
 export default function CanvasEditor({
   canvasId,
   canvasTitle: initialTitle,
@@ -59,11 +87,12 @@ export default function CanvasEditor({
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
-  const [ctx, setCtx] = useState<CanvasRenderingContext2D | null>(null);
 
-  const [objects, setObjects] = useState<CanvasObject[]>([]);
-  const [lines, setLines] = useState<Line[]>([]);
-  const [isLoaded, setIsLoaded] = useState(false); 
+  // ✅ Убрали useState для ctx, чтобы избежать ошибки immutability
+  const getCtx = () => canvasRef.current?.getContext("2d") ?? null;
+
+  const [objects, setObjects] = useState<CanvasObject[]>(() => getInitialState('objects', defaultObjects, canvasId));
+  const [lines, setLines] = useState<Line[]>(() => getInitialState('lines', [], canvasId));
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const MIN_PERCENT = 20;
@@ -134,33 +163,14 @@ export default function CanvasEditor({
 
   const currentLine = useRef<Line | null>(null);
 
+  // ✅ Сохранение в localStorage (isLoaded больше не нужен благодаря ленивой инициализации)
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(`canvas-data-${canvasId}`);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        setObjects(parsed.objects || []);
-        setLines((parsed.lines || []).filter((l: any) => l !== null && l.points));
-      } else {
-        setObjects([
-          { id: "circle-1", type: "testCircle", x: 200, y: 200, width: 120, height: 120 },
-          { id: "rect-1", type: "testRectangle", x: 400, y: 300, width: 150, height: 100 },
-        ]);
-      }
-    } catch (e) {
-      console.error("Ошибка загрузки данных:", e);
-    }
-    setIsLoaded(true); 
-  }, [canvasId]);
-
-  useEffect(() => {
-    if (!isLoaded) return; 
     try {
       localStorage.setItem(`canvas-data-${canvasId}`, JSON.stringify({ objects, lines }));
     } catch (e) {
       console.error("Ошибка сохранения данных:", e);
     }
-  }, [objects, lines, canvasId, isLoaded]);
+  }, [objects, lines, canvasId]);
 
   useEffect(() => {
     const handleResize = () => {
@@ -178,24 +188,11 @@ export default function CanvasEditor({
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  useEffect(() => {
-    redrawCanvas();
-  }, [lines, pan, zoom, ctx]);
-
-  useEffect(() => {
-    if (canvasRef.current) {
-      const context = canvasRef.current.getContext("2d");
-      if (context) {
-        context.lineCap = "round";
-        context.lineJoin = "round";
-        setCtx(context);
-      }
-    }
-  }, []);
-
-  const redrawCanvas = () => {
-    if (!ctx || !canvasRef.current) return;
+  // ✅ Функция поднята выше и обернута в useCallback для корректных зависимостей
+  const redrawCanvas = useCallback(() => {
+    const ctx = getCtx();
     const canvas = canvasRef.current;
+    if (!ctx || !canvas) return;
     
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     
@@ -229,11 +226,11 @@ export default function CanvasEditor({
     }
 
     ctx.restore();
-  };
+  }, [lines, pan, zoom]);
 
   useEffect(() => {
-    setFontSizeInput(textSettings.fontSize.toString());
-  }, [textSettings.fontSize]);
+    redrawCanvas();
+  }, [redrawCanvas]);
 
   const handlePanStart = (e: React.MouseEvent<HTMLDivElement>) => {
     if ((activeTool === "pen" || activeTool === "eraser") && e.button === 0) return;
@@ -292,12 +289,14 @@ export default function CanvasEditor({
       editingId: obj.id,
     });
     
-    setTextSettings({
+    const newSettings = {
       fontSize: obj.fontSize || 24,
       bold: obj.bold || false,
       italic: obj.italic || false,
       underline: obj.underline || false,
-    });
+    };
+    setTextSettings(newSettings);
+    setFontSizeInput(newSettings.fontSize.toString()); // ✅ Синхронизируем инпут здесь, а не в useEffect
 
     setTimeout(() => {
       if (textareaRef.current) {
@@ -383,7 +382,7 @@ export default function CanvasEditor({
       sel?.removeAllRanges();
       sel?.addRange(range);
     }
-  }, [textInput.visible, textInput.editingId]);
+  }, [textInput.visible, textInput.editingId, textInput.value]); // ✅ Добавлен textInput.value
 
   const handleInput = (e: React.FormEvent<HTMLDivElement>) => {
     htmlRef.current = e.currentTarget.innerHTML;
@@ -468,6 +467,7 @@ export default function CanvasEditor({
     const num = typeof val === "string" ? parseInt(val, 10) : val;
     if (!isNaN(num) && num >= 10 && num <= 150) {
       setTextSettings((prev) => ({ ...prev, fontSize: num }));
+      setFontSizeInput(num.toString()); // ✅ Синхронизируем инпут здесь
     } else {
       setFontSizeInput(textSettings.fontSize.toString());
     }
@@ -494,7 +494,8 @@ export default function CanvasEditor({
   };
 
   // --- РИСОВАНИЕ И СТИРАНИЕ ---
-  const getCoords = (e: React.MouseEvent) => {
+  // ✅ Типизировано как HTMLElement, чтобы работать и с Canvas, и с Div
+  const getCoords = (e: React.MouseEvent<HTMLElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
     
@@ -508,15 +509,18 @@ export default function CanvasEditor({
     return { x, y };
   };
 
-  const startDrawing = (e: React.MouseEvent<HTMLDivElement>) => {
+  const startDrawing = (e: React.MouseEvent<HTMLElement>) => {
     if (activeTool === "eraser") {
       eraseAtPoint(e);
       return;
     }
 
-    if (activeTool !== "pen" || !ctx) return;
+    if (activeTool !== "pen") return;
     e.stopPropagation();
     setIsZoomAnimating(false);
+    
+    const ctx = getCtx();
+    if (!ctx) return;
     
     const { x, y } = getCoords(e);
     currentLine.current = {
@@ -527,7 +531,7 @@ export default function CanvasEditor({
     setIsDrawing(true);
   };
 
-  const draw = (e: React.MouseEvent<HTMLDivElement>) => {
+  const draw = (e: React.MouseEvent<HTMLElement>) => {
     if (activeTool === "eraser") {
       if (isDrawing) eraseAtPoint(e);
       return;
@@ -592,7 +596,7 @@ export default function CanvasEditor({
     return false;
   };
 
-  const eraseAtPoint = (e: React.MouseEvent) => {
+  const eraseAtPoint = (e: React.MouseEvent<HTMLElement>) => {
     const { x, y } = getCoords(e);
     
     setLines((prevLines) => {
