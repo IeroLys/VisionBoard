@@ -44,6 +44,7 @@ export default function TodoCard({
     if (!result.ok) return result.error
     const { id, completed } = result.data
     setTasks((prev) => [...prev, { id, title: result.data.title, completed }])
+    setIsModalOpen(false)
   }
 
   const handleToggle = async (
@@ -124,7 +125,8 @@ export default function TodoCard({
                 e.stopPropagation()
                 setIsExpanded(!isExpanded)
               }}
-              className="rounded-full bg-[#9FCEFF] p-3 shadow-sm transition-colors hover:bg-[#7cb2eb]"
+              aria-label={isExpanded ? "Свернуть" : "Развернуть"} // <-- ДОБАВИТЬ ЭТО
+              className="rounded-full bg-[9FCEFF] p-3 shadow-sm transition-colors hover:bg-[#7cb2eb]"
             >
               {isExpanded ? (
                 <ChevronDown size={20} style={{ color: "#000000" }} />
