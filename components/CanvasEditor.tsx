@@ -120,25 +120,6 @@ export default function CanvasEditor({
     setSelectedId(null);
   };
 
- 
-  const [objects, setObjects] = useState<CanvasObject[]>([
-  {
-    id: "circle-1",
-    type: "testCircle",
-    x: 200,
-    y: 200,
-    width: 120,
-    height: 120,
-  },
-  {
-    id: "rect-1",
-    type: "testRectangle",
-    x: 400,
-    y: 300,
-    width: 150,
-    height: 100,
-  },
-  ]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const handleAddImage = (url: string, naturalWidth: number, naturalHeight: number) => {
