@@ -25,6 +25,8 @@ export default async function ProjectPage({ params }: Props) {
       id={project.id}
       title={project.title}
       description={project.description}
+      currentRole={project.currentRole}
+      memberCount={project.memberCount}
       initialCanvases={project.canvases.map((c) => ({
         id: c.id,
         title: c.title,

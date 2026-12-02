@@ -2,6 +2,7 @@ import type { CanvasObject } from "./types";
 import TestCircleObject from "./TestCircleObject";
 import TestRectangleObject from "./TestRectangleObject";
 import TextObject from "./TextObject";
+import ImageObject from "./ImageObject";
 
 type Props = {
   obj: CanvasObject;
@@ -29,7 +30,10 @@ function renderContent(
           <TextObject obj={obj} />
         </div>
       );
+    case "image":
+      return <ImageObject obj={obj} />;
     default:
+      // Проверка типов TypeScript: если добавится новый тип, компилятор укажет на ошибку здесь
       const _: never = obj;
       return _;
   }
@@ -60,7 +64,7 @@ export default function ObjectWrapper({
     >
       {renderContent(obj, onEditText)}
 
-      {/* Рамка и крестик теперь показываются для ВСЕХ объектов, включая текст */}
+      {/* Рамка и крестик показываются для ВСЕХ выбранных объектов */}
       {isSelected && (
         <>
           <div

@@ -3,7 +3,8 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
-import { canvas, project, projectMembers, task, type Canvas, type Task } from "@/db/schema";
+import { canvas, project, task, type Canvas, type Task } from "@/db/schema";
+import { canEditProject, getProjectRole } from "@/lib/server/project-access";
 import {
   type ActionResult,
   getUserId,
@@ -14,31 +15,12 @@ import {
 
 export type CanvasWithTasks = Canvas & { tasks: Task[] };
 
-async function hasAccessToProject(userId: string, projectId: string) {
-  const found = await db.query.project.findFirst({
-    columns: { id: true, userId: true },
-    where: eq(project.id, projectId),
-  });
-
-  if (!found) return false;
-  if (found.userId === userId) return true;
-
-  const member = await db.query.projectMembers.findFirst({
-    where: and(
-      eq(projectMembers.projectId, projectId),
-      eq(projectMembers.userId, userId)
-    ),
-  });
-
-  return !!member;
-}
-
 export async function getProjectWithCanvases(projectId: string) {
   const userId = await getUserId();
   if (!userId) return null;
 
-  const hasAccess = await hasAccessToProject(userId, projectId);
-  if (!hasAccess) return null;
+  const role = await getProjectRole(projectId, userId);
+  if (!role) return null;
 
   const found = await db.query.project.findFirst({
     where: eq(project.id, projectId),
@@ -47,9 +29,12 @@ export async function getProjectWithCanvases(projectId: string) {
         orderBy: [asc(canvas.createdAt)],
         with: { tasks: { orderBy: [asc(task.createdAt)] } },
       },
+      members: { columns: { userId: true, role: true } },
     },
   });
-  return found ?? null;
+  if (!found) return null;
+  const { members, ...board } = found;
+  return { ...board, currentRole: role, memberCount: members.length + 1 };
 }
 
 export async function createCanvas(
@@ -59,8 +44,7 @@ export async function createCanvas(
   const userId = await getUserId();
   if (!userId) return { ok: false, error: UNAUTHORIZED };
   
-  const hasAccess = await hasAccessToProject(userId, projectId);
-  if (!hasAccess) return { ok: false, error: NOT_FOUND };
+  if (!(await canEditProject(projectId, userId))) return { ok: false, error: NOT_FOUND };
 
   const parsed = parseTitle(rawTitle, "Пожалуйста, введите название холста");
   if (!parsed.ok) return parsed;
@@ -96,8 +80,7 @@ export async function deleteCanvas(
   });
   if (!found) return { ok: false, error: NOT_FOUND };
 
-  const hasAccess = await hasAccessToProject(userId, found.projectId);
-  if (!hasAccess) return { ok: false, error: NOT_FOUND };
+  if (!(await canEditProject(found.projectId, userId))) return { ok: false, error: NOT_FOUND };
 
   await db.delete(canvas).where(eq(canvas.id, canvasId));
 
@@ -118,10 +101,10 @@ export async function getCanvas(canvasId: string) {
   });
   if (!found) return null;
 
-  const hasAccess = await hasAccessToProject(userId, found.project.id);
-  if (!hasAccess) return null;
+  const role = await getProjectRole(found.project.id, userId);
+  if (!role) return null;
 
-  return found;
+  return { ...found, currentRole: role };
 }
 
 export async function renameCanvas(
@@ -140,8 +123,7 @@ export async function renameCanvas(
   });
   if (!found) return { ok: false, error: NOT_FOUND };
 
-  const hasAccess = await hasAccessToProject(userId, found.projectId);
-  if (!hasAccess) return { ok: false, error: NOT_FOUND };
+  if (!(await canEditProject(found.projectId, userId))) return { ok: false, error: NOT_FOUND };
 
   const { projectId } = found;
 

@@ -1,61 +1,69 @@
-import Link from "next/link";
-import { getProjectByToken } from "@/lib/actions/projects";
-import InviteRegisterForm from "@/components/InviteRegisterForm";
-import { notFound } from "next/navigation";
+import Link from "next/link"
+import { getProjectByToken } from "@/lib/actions/projects"
+import InviteRegisterForm from "@/components/InviteRegisterForm"
+import { notFound, redirect } from "next/navigation"
+import { getServerSession } from "@/lib/server/session"
 
-export default async function InviteRegisterPage({ 
-  searchParams 
-}: { 
-  searchParams: Promise<{ token?: string; title?: string }> 
+export default async function InviteRegisterPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ token?: string; title?: string }>
 }) {
-  const { token } = await searchParams;
+  const { token } = await searchParams
 
   if (!token) {
-    return <div className="text-center p-10">Ссылка недействительна</div>;
+    return <div className="p-10 text-center">Ссылка недействительна</div>
   }
 
-  const project = await getProjectByToken(token);
+  const project = await getProjectByToken(token)
   if (!project) {
-    notFound();
+    notFound()
   }
+  if (await getServerSession())
+    redirect(`/invite?token=${encodeURIComponent(token)}`)
 
-  const projectTitle = project.title;
+  const projectTitle = project.title
 
   return (
-    <div className="min-h-screen w-full bg-gray-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-[500px] bg-overcast-sky rounded-[25px] px-8 pb-8 pt-10 shadow-sm border border-main/20 text-center">
-        
+    <div className="flex min-h-screen w-full items-center justify-center bg-gray-50 p-4">
+      <div className="w-full max-w-125 rounded-[25px] border border-main/20 bg-overcast-sky px-8 pt-10 pb-8 text-center shadow-sm">
         {/* Текст приглашения */}
         <div className="mb-6">
-          <p className="text-[20px] text-black font-['Inter'] font-light mb-2">
+          <p className="mb-2 font-['Inter'] text-[20px] font-light text-black">
             Вас пригласили присоединиться к
           </p>
-          <h1 className="text-[28px] leading-tight text-main-desaturated font-['Inter'] font-medium mb-2">
+          <h1 className="mb-2 font-['Inter'] text-[28px] leading-tight font-medium text-main-desaturated">
             {projectTitle}
           </h1>
-          <div className="w-full h-[2px] bg-main/50 mb-4" />
-          <p className="text-[19px] text-black font-['Inter'] font-light">
-            Теперь вы сможете просматривать<br />этот проект
+          <div className="mb-4 h-0.5 w-full bg-main/50" />
+          <p className="font-['Inter'] text-[19px] font-light text-black">
+            {project.role === "viewer"
+              ? "Наблюдатель - только просмотр"
+              : "Участник - просмотр и редактирование"}
           </p>
+          {project.description && (
+            <p className="mt-3 rounded-[15px] bg-white/70 p-4 text-left text-[16px] whitespace-pre-wrap text-gray-700">
+              {project.description}
+            </p>
+          )}
         </div>
 
-        <h2 className="text-[34px] text-main-desaturated text-center font-['Inter'] font-normal mb-6 mt-6">
+        <h2 className="mt-6 mb-6 text-center font-['Inter'] text-[34px] font-normal text-main-desaturated">
           Регистрация
         </h2>
-        
+
         <InviteRegisterForm inviteToken={token} />
 
-        <div className="flex justify-center mt-6 gap-1 text-[19px] font-['Inter']">
+        <div className="mt-6 flex justify-center gap-1 font-['Inter'] text-[19px]">
           <span className="text-black">Уже есть аккаунт?</span>
-          <Link 
-            href={`/invite?token=${token}`} 
+          <Link
+            href={`/invite?token=${token}`}
             className="text-main-desaturated hover:underline"
           >
             Войти
           </Link>
         </div>
-
       </div>
     </div>
-  );
+  )
 }
