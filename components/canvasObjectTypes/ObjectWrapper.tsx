@@ -12,6 +12,15 @@ type Props = {
   onEditText?: (e?: React.MouseEvent) => void;
 };
 
+function normalizeValue(val: string | number | undefined): number {
+  if (typeof val === "number") return val;
+  if (typeof val === "string") {
+    const num = parseFloat(val.replace("px", ""));
+    return isNaN(num) ? 0 : num;
+  }
+  return 0;
+}
+
 function renderContent(
   obj: CanvasObject,
   onEditText?: (e?: React.MouseEvent) => void
@@ -33,7 +42,6 @@ function renderContent(
     case "image":
       return <ImageObject obj={obj} />;
     default:
-      // Проверка типов TypeScript: если добавится новый тип, компилятор укажет на ошибку здесь
       const _: never = obj;
       return _;
   }
@@ -48,14 +56,22 @@ export default function ObjectWrapper({
 }: Props) {
   const isText = obj.type === "text";
 
+  // Нормализуем все числовые значения
+  const x = normalizeValue(obj.x);
+  const y = normalizeValue(obj.y);
+  
+  // Для text объектов width и height не существуют в типе, используем "max-content"
+  const width = isText ? "max-content" : normalizeValue((obj as CanvasObject & { width?: number | string }).width);
+  const height = isText ? "max-content" : normalizeValue((obj as CanvasObject & { height?: number | string }).height);
+
   return (
     <div
       style={{
         position: "absolute",
-        left: obj.x,
-        top: obj.y,
-        width: isText ? "max-content" : obj.width,
-        height: isText ? "max-content" : obj.height,
+        left: x,
+        top: y,
+        width: width,
+        height: height,
       }}
       onMouseDown={(e) => {
         e.stopPropagation();
@@ -64,7 +80,6 @@ export default function ObjectWrapper({
     >
       {renderContent(obj, onEditText)}
 
-      {/* Рамка и крестик показываются для ВСЕХ выбранных объектов */}
       {isSelected && (
         <>
           <div

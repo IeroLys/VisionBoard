@@ -41,8 +41,12 @@ type ParsedData = {
   lines?: Line[];
 };
 
-// ✅ Ленивая инициализация вместо useEffect (решает ошибки set-state-in-effect и any)
 const getInitialState = <T,>(key: keyof ParsedData, fallback: T, canvasId: string): T => {
+  // Проверяем, что код выполняется в браузере
+  if (typeof window === 'undefined') {
+    return fallback;
+  }
+
   try {
     const saved = localStorage.getItem(`canvas-data-${canvasId}`);
     if (saved) {
@@ -57,6 +61,19 @@ const getInitialState = <T,>(key: keyof ParsedData, fallback: T, canvasId: strin
     console.error("Ошибка загрузки данных:", e);
   }
   return fallback;
+};
+
+
+const normalizeObject = (obj: unknown): CanvasObject => {
+  const o = obj as Record<string, unknown>;
+  return {
+    ...o,
+    x: Number(o.x) || 0,
+    y: Number(o.y) || 0,
+    width: Number(o.width) || 100,
+    height: Number(o.height) || 100,
+    fontSize: o.fontSize ? Number(o.fontSize) : 24,
+  } as unknown as CanvasObject;
 };
 
 const defaultObjects: CanvasObject[] = [
@@ -91,8 +108,18 @@ export default function CanvasEditor({
   // ✅ Убрали useState для ctx, чтобы избежать ошибки immutability
   const getCtx = () => canvasRef.current?.getContext("2d") ?? null;
 
-  const [objects, setObjects] = useState<CanvasObject[]>(() => getInitialState('objects', defaultObjects, canvasId));
-  const [lines, setLines] = useState<Line[]>(() => getInitialState('lines', [], canvasId));
+  const [objects, setObjects] = useState<CanvasObject[]>(() => {
+  const initial = getInitialState('objects', defaultObjects, canvasId);
+  return (initial as CanvasObject[]).map(normalizeObject);
+});
+  const [lines, setLines] = useState<Line[]>(() => {
+  const initial = getInitialState('lines', [], canvasId);
+  return (initial as Line[]).map(line => ({
+    ...line,
+    points: line.points.map(p => ({ x: Number(p.x) || 0, y: Number(p.y) || 0 })),
+    size: Number(line.size) || 3,
+  }));
+});
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const MIN_PERCENT = 20;
