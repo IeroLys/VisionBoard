@@ -63,12 +63,10 @@ export default function CanvasEditor({
     const rect = viewport.getBoundingClientRect();
     const centerX = rect.width / 2;
     const centerY = rect.height / 2;
-
     const newZoom = 100 / newPercent;
     const factor = newZoom / zoom;
     const newPanX = pan.x - (centerX - pan.x) * (factor - 1);
     const newPanY = pan.y - (centerY - pan.y) * (factor - 1);
-
     setPan({ x: newPanX, y: newPanY });
     setPercent(newPercent);
   };
@@ -90,6 +88,10 @@ export default function CanvasEditor({
   const [pan, setPan] = useState({ x: -4500, y: -4500 });
   const [isPanning, setIsPanning] = useState(false);
   const panStart = useRef({ x: 0, y: 0, panX: 0, panY: 0 });
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const dragStart = useRef({ x: 0, y: 0, objX: 0, objY: 0 });
 
   const handlePanStart = (e: React.MouseEvent<HTMLDivElement>) => {
     setSelectedId(null); 
@@ -120,7 +122,37 @@ export default function CanvasEditor({
     setSelectedId(null);
   };
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const handleObjectDragStart = (e: React.MouseEvent, id: string) => {
+    setSelectedId(id);
+    setDraggingId(id);
+    const obj = objects.find((o) => o.id === id);
+    if (!obj) return;
+    dragStart.current = {
+      x: e.clientX,
+      y: e.clientY,
+      objX: obj.x,
+      objY: obj.y,
+    };
+  };
+
+  const handleObjectDragMove = (e: React.MouseEvent) => {
+    if (!draggingId) return;
+    const dx = e.clientX - dragStart.current.x;
+    const dy = e.clientY - dragStart.current.y;
+    const worldDx = dx / zoom;
+    const worldDy = dy / zoom;
+    setObjects((prev) =>
+      prev.map((obj) =>
+        obj.id === draggingId
+          ? { ...obj, x: dragStart.current.objX + worldDx, y: dragStart.current.objY + worldDy }
+          : obj
+      )
+    );
+  };
+
+  const handleObjectDragEnd = () => {
+    setDraggingId(null);
+  };
 
   const handleAddImage = (url: string, naturalWidth: number, naturalHeight: number) => {
     const MAX_SIZE = 500;
@@ -136,7 +168,6 @@ export default function CanvasEditor({
     const rect = viewport.getBoundingClientRect();
     const сenterX = rect.width / 2;
     const centerY = rect.height / 2;
-
     const newObject: CanvasObject = {
       id: crypto.randomUUID(),
       type: "image",
@@ -239,9 +270,18 @@ export default function CanvasEditor({
               : "cursor-crosshair"
           }`}
           onMouseDown={handlePanStart}
-          onMouseMove={handlePanMove}
-          onMouseUp={handlePanEnd}
-          onMouseLeave={handlePanEnd}
+          onMouseMove={ (e) =>{
+            handlePanMove(e);
+            handleObjectDragMove(e);
+          }}
+          onMouseUp={() => {
+            handlePanEnd();
+            handleObjectDragEnd();
+          }}
+          onMouseLeave={() => {
+            handlePanEnd();
+            handleObjectDragEnd();
+          }}
         >
           <div
             className="absolute origin-top-left bg-white"
@@ -274,6 +314,8 @@ export default function CanvasEditor({
                   isSelected={selectedId === obj.id}
                   onSelect={() => setSelectedId(obj.id)}
                   onDelete={() => handleDeleteObject(obj.id)}
+                  onDragStart={(e) => handleObjectDragStart(e, obj.id)}
+                  onDragEnd={handleObjectDragEnd}
                 />
               ))}
             </div>
