@@ -1,6 +1,7 @@
 import type { CanvasObject } from "./types";
 import TestCircleObject from "./TestCircleObject";
 import TestRectangleObject from "./TestRectangleObject";
+import TextObject from "./TextObject";
 import ImageObject from "./ImageObject";
 
 type Props = {
@@ -8,41 +9,62 @@ type Props = {
   isSelected: boolean;
   onSelect: () => void;
   onDelete: () => void;
+  onEditText?: (e?: React.MouseEvent) => void;
 };
 
-
-{/* Обертка для любых объектов. Добавляет возможность выделения и удаления */}
-function renderContent(obj: CanvasObject) {
+function renderContent(
+  obj: CanvasObject,
+  onEditText?: (e?: React.MouseEvent) => void
+) {
   switch (obj.type) {
     case "testCircle":
       return <TestCircleObject obj={obj} />;
     case "testRectangle":
       return <TestRectangleObject obj={obj} />;
+    case "text":
+      return (
+        <div
+          onDoubleClick={onEditText}
+          style={{ cursor: "pointer", userSelect: "none" }}
+        >
+          <TextObject obj={obj} />
+        </div>
+      );
     case "image":
       return <ImageObject obj={obj} />;
     default:
+      // Проверка типов TypeScript: если добавится новый тип, компилятор укажет на ошибку здесь
       const _: never = obj;
       return _;
   }
 }
 
-export default function ObjectWrapper({ obj, isSelected, onSelect, onDelete }: Props) {
+export default function ObjectWrapper({
+  obj,
+  isSelected,
+  onSelect,
+  onDelete,
+  onEditText,
+}: Props) {
+  const isText = obj.type === "text";
+
   return (
     <div
       style={{
         position: "absolute",
         left: obj.x,
         top: obj.y,
-        width: obj.width,
-        height: obj.height,
+        width: isText ? "max-content" : obj.width,
+        height: isText ? "max-content" : obj.height,
       }}
       onMouseDown={(e) => {
         e.stopPropagation();
         onSelect();
       }}
     >
-      {renderContent(obj)}
+      {renderContent(obj, onEditText)}
 
+      {/* Рамка и крестик показываются для ВСЕХ выбранных объектов */}
       {isSelected && (
         <>
           <div
@@ -74,6 +96,7 @@ export default function ObjectWrapper({ obj, isSelected, onSelect, onDelete }: P
               justifyContent: "center",
               fontSize: 14,
               lineHeight: 1,
+              color: "white",
             }}
           >
             ✕
