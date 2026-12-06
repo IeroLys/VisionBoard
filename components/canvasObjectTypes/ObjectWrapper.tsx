@@ -1,7 +1,9 @@
+import { useState } from "react";
 import type { CanvasObject } from "./types";
 import TestCircleObject from "./TestCircleObject";
 import TestRectangleObject from "./TestRectangleObject";
 import TextObject from "./TextObject";
+import ImageObject from "./ImageObject";
 
 type Props = {
   obj: CanvasObject;
@@ -9,6 +11,8 @@ type Props = {
   onSelect: () => void;
   onDelete: () => void;
   onEditText?: (e?: React.MouseEvent) => void;
+  onDragStart: (e: React.MouseEvent) => void;
+  onDragEnd: () => void;
 };
 
 function renderContent(
@@ -29,6 +33,8 @@ function renderContent(
           <TextObject obj={obj} />
         </div>
       );
+    case "image":
+      return <ImageObject obj={obj} />;
     default:
       const _: never = obj;
       return _;
@@ -41,7 +47,10 @@ export default function ObjectWrapper({
   onSelect,
   onDelete,
   onEditText,
+  onDragStart,
+  onDragEnd,
 }: Props) {
+  const [isDragging, setIsDragging] = useState(false);
   const isText = obj.type === "text";
 
   return (
@@ -50,12 +59,19 @@ export default function ObjectWrapper({
         position: "absolute",
         left: obj.x,
         top: obj.y,
-        width: isText ? "max-content" : obj.width,
-        height: isText ? "max-content" : obj.height,
+        width: isText ? "max-content" : (obj as any).width,
+        height: isText ? "max-content" : (obj as any).height,
+        cursor: isDragging ? "grabbing" : "grab",
       }}
       onMouseDown={(e) => {
         e.stopPropagation();
         onSelect();
+        onDragStart(e);
+        setIsDragging(true);
+      }}
+      onMouseUp={() => {
+        onDragEnd();
+        setIsDragging(false);
       }}
     >
       {renderContent(obj, onEditText)}

@@ -1,11 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { joinProjectByToken } from "@/lib/actions/projects";
 
-export default function InviteJoinButton({ token, projectTitle }: { token: string; projectTitle: string }) {
-  const router = useRouter();
+export default function InviteJoinButton({ token }: { token: string }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 

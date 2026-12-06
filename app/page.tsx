@@ -16,6 +16,8 @@ export default async function MainPage() {
         id: p.id,
         title: p.title,
         canvasCount: p.canvasCount,
+        memberCount: p.memberCount,
+        role: p.role,
         createdAt: p.createdAt.toISOString(),
       }))}
     />

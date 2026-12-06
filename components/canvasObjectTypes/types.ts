@@ -27,5 +27,10 @@ export type TextObjectType = {
   underline: boolean;
 };
 
+export type ImageObject = BaseObject & {
+  type: "image";
+  url: string;
+};
+
 // Объединяем все типы
-export type CanvasObject = TestRectangleObject | TestCircleObject | TextObjectType;
+export type CanvasObject = TestRectangleObject | TestCircleObject | TextObjectType | ImageObject;

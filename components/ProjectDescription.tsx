@@ -1,69 +1,72 @@
-"use client";
+"use client"
 
-import { useState } from "react";
-import { ChevronDown, ChevronUp, Pencil, Check, X } from "lucide-react";
+import { useState } from "react"
+import { ChevronDown, ChevronUp, Pencil, Check, X } from "lucide-react"
 
 export default function ProjectDescription({
   initialDescription = "",
   onSave,
+  readOnly = false,
 }: {
   initialDescription?: string
   /** Persists the description. Return an error message to roll back. */
   onSave?: (description: string) => Promise<string | void>
+  readOnly?: boolean
 }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [description, setDescription] = useState(initialDescription);
-  const [isEditing, setIsEditing] = useState(false);
-  const [tempDescription, setTempDescription] = useState(initialDescription);
-  const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState("");
+  const [isOpen, setIsOpen] = useState(false)
+  const [description, setDescription] = useState(initialDescription)
+  const [isEditing, setIsEditing] = useState(false)
+  const [tempDescription, setTempDescription] = useState(initialDescription)
+  const [isSaving, setIsSaving] = useState(false)
+  const [error, setError] = useState("")
 
   const handleSave = async () => {
-    const previous = description;
-    const next = tempDescription.trim();
+    const previous = description
+    const next = tempDescription.trim()
     // Optimistic update: show the new text right away, roll back on error.
-    setDescription(next);
-    setIsEditing(false);
-    setError("");
-    if (!onSave) return;
+    setDescription(next)
+    setIsEditing(false)
+    setError("")
+    if (!onSave) return
 
-    setIsSaving(true);
+    setIsSaving(true)
     try {
-      const err = await onSave(next);
+      const err = await onSave(next)
       if (err) {
-        setDescription(previous);
-        setError(err);
+        setDescription(previous)
+        setError(err)
       }
     } catch {
-      setDescription(previous);
-      setError("Не удалось сохранить описание. Попробуйте ещё раз");
+      setDescription(previous)
+      setError("Не удалось сохранить описание. Попробуйте ещё раз")
     } finally {
-      setIsSaving(false);
+      setIsSaving(false)
     }
-  };
+  }
 
   return (
-    <div className="w-full bg-white rounded-[15px] border border-main/20 shadow-sm overflow-hidden">
-      
+    <div className="w-full overflow-hidden rounded-[15px] border border-main/20 bg-white shadow-sm">
       {/* Шапка панели */}
-      <div className="w-full p-4 flex justify-between items-center">
+      <div className="flex w-full items-center justify-between p-4">
         <button
           onClick={() => setIsOpen(!isOpen)}
-          className="flex-1 text-left text-main-desaturated hover:opacity-80 transition-opacity"
+          className="flex-1 text-left text-main-desaturated transition-opacity hover:opacity-80"
         >
-          <span className="font-['Inter'] text-[22px] font-normal">Описание</span>
+          <span className="font-['Inter'] text-[22px] font-normal">
+            Описание
+          </span>
         </button>
 
         <div className="flex items-center gap-2">
           {/* Кнопка редактирования (только когда панель открыта и не в режиме редактирования) */}
-          {isOpen && !isEditing && (
+          {isOpen && !isEditing && !readOnly && (
             <button
               disabled={isSaving}
               onClick={() => {
-                setTempDescription(description);
-                setIsEditing(true);
+                setTempDescription(description)
+                setIsEditing(true)
               }}
-              className="p-1 text-gray-400 hover:text-main-desaturated transition-colors"
+              className="p-1 text-gray-400 transition-colors hover:text-main-desaturated"
               aria-label="Редактировать описание"
               title="Редактировать"
             >
@@ -74,7 +77,7 @@ export default function ProjectDescription({
           {/* Кнопка сворачивания/разворачивания */}
           <button
             onClick={() => setIsOpen(!isOpen)}
-            className="p-1 text-main-desaturated hover:opacity-80 transition-opacity"
+            className="p-1 text-main-desaturated transition-opacity hover:opacity-80"
             aria-label={isOpen ? "Свернуть" : "Развернуть"}
           >
             {isOpen ? <ChevronUp size={24} /> : <ChevronDown size={24} />}
@@ -84,7 +87,7 @@ export default function ProjectDescription({
 
       {/* Содержимое (раскрывается) */}
       {isOpen && (
-        <div className="p-4 pt-0 border-t border-gray-100">
+        <div className="border-t border-gray-100 p-4 pt-0">
           {isEditing ? (
             <div className="flex flex-col gap-2">
               <textarea
@@ -92,22 +95,22 @@ export default function ProjectDescription({
                 onChange={(e) => setTempDescription(e.target.value)}
                 maxLength={2000}
                 autoFocus
-                className="w-full min-h-[100px] p-3 bg-gray-50 rounded-[10px] text-black focus:outline-none focus:ring-2 focus:ring-main resize-none font-['Inter'] text-[20px]"
+                className="min-h-25 w-full resize-none rounded-[10px] bg-gray-50 p-3 font-['Inter'] text-[20px] text-black focus:ring-2 focus:ring-main focus:outline-none"
                 placeholder="Введите описание проекта..."
               />
-              <div className="flex gap-2 justify-end">
+              <div className="flex justify-end gap-2">
                 <button
                   onClick={() => {
-                    setIsEditing(false);
-                    setTempDescription(description);
+                    setIsEditing(false)
+                    setTempDescription(description)
                   }}
-                  className="px-3 py-2 text-gray-500 hover:text-black transition-colors font-['Inter'] text-[16px] flex items-center gap-1"
+                  className="flex items-center gap-1 px-3 py-2 font-['Inter'] text-[16px] text-gray-500 transition-colors hover:text-black"
                 >
                   <X size={18} /> Отмена
                 </button>
                 <button
                   onClick={handleSave}
-                  className="px-3 py-2 bg-[#6B78E5] hover:bg-[#5A67D8] text-white rounded-[10px] transition-colors font-['Inter'] text-[16px] flex items-center gap-1"
+                  className="flex items-center gap-1 rounded-[10px] bg-[#6B78E5] px-3 py-2 font-['Inter'] text-[16px] text-white transition-colors hover:bg-[#5A67D8]"
                 >
                   <Check size={18} /> Сохранить
                 </button>
@@ -115,17 +118,20 @@ export default function ProjectDescription({
             </div>
           ) : (
             <div className="flex flex-col gap-2">
-             {error && (
-                <p role="alert" className="text-red-500 font-['Inter'] text-[16px] pt-2">
+              {error && (
+                <p
+                  role="alert"
+                  className="pt-2 font-['Inter'] text-[16px] text-red-500"
+                >
                   {error}
                 </p>
               )}
-             {description ? (
-                <p className="text-black font-['Inter'] text-[18px] whitespace-pre-wrap pt-2">
+              {description ? (
+                <p className="pt-2 font-['Inter'] text-[18px] whitespace-pre-wrap text-black">
                   {description}
                 </p>
               ) : (
-                <p className="text-gray-400 font-['Inter'] text-[18px] italic pt-2">
+                <p className="pt-2 font-['Inter'] text-[18px] text-gray-400 italic">
                   Описание пока не добавлено
                 </p>
               )}
@@ -134,5 +140,5 @@ export default function ProjectDescription({
         </div>
       )}
     </div>
-  );
+  )
 }

@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
-import { joinProjectByToken } from "@/lib/actions/projects";
 import { authClient } from "@/lib/auth-client";
 
 export default function InviteAuthForm({ inviteToken }: { inviteToken?: string }) {
@@ -31,18 +30,7 @@ export default function InviteAuthForm({ inviteToken }: { inviteToken?: string }
         return;
       }
 
-      if (inviteToken) {
-        const joinResult = await joinProjectByToken(inviteToken);
-        if (joinResult.ok && joinResult.data) {
-          window.location.href = `/project/${joinResult.data}`;
-          return;
-        } else {
-          setError(joinResult.error || "Не удалось присоединиться к проекту");
-          return;
-        }
-      }
-
-      router.push("/");
+      router.push(inviteToken ? `/invite?token=${encodeURIComponent(inviteToken)}` : "/");
       router.refresh();
       
     } catch (err) {
