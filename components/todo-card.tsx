@@ -29,6 +29,7 @@ export default function TodoCard({
 }: TodoProps) {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded)
   const [tasks, setTasks] = useState<TodoTask[]>(initialTasks)
+  const sortedTasks = [...tasks].sort((a, b) => Number(a.completed) - Number(b.completed));
   const [isModalOpen, setIsModalOpen] = useState(false)
 
   const showTasks = hideToggle || isExpanded
@@ -104,6 +105,7 @@ export default function TodoCard({
     <>
       <div
         className={`flex flex-col rounded-[15px] bg-white shadow-sm ${isCanvasPage ? "h-full p-4" : "p-4"}`}
+        onClick={(e) => e.stopPropagation()}
       >
         {/* Заголовок To do */}
         <div
@@ -154,7 +156,7 @@ export default function TodoCard({
 
             {tasks.length > 0 && (
               <ul className={listClasses}>
-                {tasks.map((task) => (
+                {sortedTasks.map((task) => (
                   <li key={task.id} className={itemClasses}>
                     <label className="relative flex shrink-0 cursor-pointer items-center">
                       <input
