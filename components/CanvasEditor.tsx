@@ -93,6 +93,14 @@ export default function CanvasEditor({
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const dragStart = useRef({ x: 0, y: 0, objX: 0, objY: 0 });
 
+  const [resizingId, setResizingId] = useState<string | null>(null);
+  const resizeStart = useRef({ 
+    mouseX: 0, 
+    mouseY: 0, 
+    objWidth: 0, 
+    objHeight: 0 
+  });
+
   const handlePanStart = (e: React.MouseEvent<HTMLDivElement>) => {
     setSelectedId(null); 
     const isLeftHand = e.button === 0 && activeTool === "hand";
@@ -152,6 +160,40 @@ export default function CanvasEditor({
 
   const handleObjectDragEnd = () => {
     setDraggingId(null);
+  };
+
+  const handleResizeStart = (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    setSelectedId(id);
+    setResizingId(id);
+    const obj = objects.find((o) => o.id === id);
+    if (!obj) return;
+    resizeStart.current = {
+      mouseX: e.clientX,
+      mouseY: e.clientY,
+      objWidth: obj.width,
+      objHeight: obj.height,
+    };
+  };
+
+  const handleResizeMove = (e: React.MouseEvent) => {
+    if (!resizingId) return;
+    const dx = e.clientX - resizeStart.current.mouseX;
+    const dy = e.clientY - resizeStart.current.mouseY;
+    const worldDx = dx / zoom;
+    const worldDy = dy / zoom;
+    setObjects((prev) =>
+      prev.map((obj) => {
+        if (obj.id === resizingId) {
+          return {
+            ...obj,
+            width: Math.max(50, resizeStart.current.objWidth + worldDx),
+            height: Math.max(50, resizeStart.current.objHeight + worldDy),
+          };
+        }
+        return obj;
+      })
+    );
   };
 
   const handleAddImage = (url: string, naturalWidth: number, naturalHeight: number) => {
@@ -273,14 +315,17 @@ export default function CanvasEditor({
           onMouseMove={ (e) =>{
             handlePanMove(e);
             handleObjectDragMove(e);
+            handleResizeMove(e);
           }}
           onMouseUp={() => {
             handlePanEnd();
             handleObjectDragEnd();
+            setResizingId(null);
           }}
           onMouseLeave={() => {
             handlePanEnd();
             handleObjectDragEnd();
+            setResizingId(null);
           }}
         >
           <div
@@ -316,6 +361,7 @@ export default function CanvasEditor({
                   onDelete={() => handleDeleteObject(obj.id)}
                   onDragStart={(e) => handleObjectDragStart(e, obj.id)}
                   onDragEnd={handleObjectDragEnd}
+                  onResizeStart={(e) => handleResizeStart(e, obj.id)}
                 />
               ))}
             </div>

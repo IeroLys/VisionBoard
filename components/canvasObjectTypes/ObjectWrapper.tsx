@@ -11,6 +11,7 @@ type Props = {
   onDelete: () => void;
   onDragStart: (e: React.MouseEvent) => void;
   onDragEnd: () => void; 
+  onResizeStart: (e: React.MouseEvent) => void;
 };
 
 
@@ -29,7 +30,7 @@ function renderContent(obj: CanvasObject) {
   }
 }
 
-export default function ObjectWrapper({ obj, isSelected, onSelect, onDelete, onDragStart, onDragEnd }: Props) {
+export default function ObjectWrapper({ obj, isSelected, onSelect, onDelete, onDragStart, onDragEnd, onResizeStart }: Props) {
   const [isDragging, setIsDragging] = useState(false);
   return (
     <div
@@ -88,6 +89,31 @@ export default function ObjectWrapper({ obj, isSelected, onSelect, onDelete, onD
             }}
           >
             ✕
+          </button>
+
+          {/* кнопка изменения размера */}
+          <button
+            onMouseDown={(e) => {
+              e.stopPropagation();
+              onResizeStart(e);
+            }}
+            style={{
+              position: "absolute",
+              right: -15,
+              bottom: -15,
+              width: 24,
+              height: 24,
+              borderRadius: "50%",
+              background: "#6B78E5",
+              cursor: "nwse-resize",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontSize: 14,
+              lineHeight: 1,
+            }}
+          >
+            ⤡
           </button>
         </>
       )}
