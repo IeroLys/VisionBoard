@@ -33,8 +33,11 @@ export default function InviteModal({
 
   useEffect(() => {
     getProjectMembers(projectId).then((result) => {
-      if (result.ok) setMembers(result.data as Member[]);
-      else setError(result.error);
+      if (result.ok) {
+        setMembers(result.data as Member[]);
+      } else {
+        setError(result.error);
+      }
       setMembersLoading(false);
     });
   }, [projectId]);
@@ -51,6 +54,7 @@ export default function InviteModal({
     setLoading(true);
     setError("");
     setLink("");
+    
     const result = await generateInviteToken(projectId, role);
     if (result.ok) {
       setLink(`${window.location.origin}/invite?token=${result.data.token}`);
@@ -69,8 +73,11 @@ export default function InviteModal({
   const handleRemove = async (member: Member) => {
     if (member.role === "owner") return;
     const result = await removeProjectMember(projectId, member.userId);
-    if (result.ok) setMembers((current) => current.filter((item) => item.userId !== member.userId));
-    else setError(result.error);
+    if (result.ok) {
+      setMembers((current) => current.filter((item) => item.userId !== member.userId));
+    } else {
+      setError(result.error);
+    }
   };
 
   return (
@@ -107,12 +114,14 @@ export default function InviteModal({
           <button onClick={handleGenerate} disabled={loading} className="rounded-[15px] bg-[#6B78E5] px-5 py-3 text-white disabled:opacity-60">
             {loading ? "Создаём ссылку…" : "Создать ссылку"}
           </button>
-          {link && <div className="flex gap-3">
-            <input type="text" value={link} readOnly className="min-w-0 flex-1 rounded-[15px] border-2 border-main bg-white px-4 py-3 text-black" />
-            <button onClick={handleCopy} className="rounded-[15px] border-2 border-main bg-white px-4 text-black">
-              {copied ? "Скопировано" : "Копировать"}
-            </button>
-          </div>}
+          {link && (
+            <div className="flex gap-3">
+              <input type="text" value={link} readOnly className="min-w-0 flex-1 rounded-[15px] border-2 border-main bg-white px-4 py-3 text-black" />
+              <button onClick={handleCopy} className="rounded-[15px] border-2 border-main bg-white px-4 text-black">
+                {copied ? "Скопировано" : "Копировать"}
+              </button>
+            </div>
+          )}
           {error && <p className="text-center text-[14px] text-red-500">{error}</p>}
         </div>
 
@@ -150,9 +159,16 @@ export default function InviteModal({
                         {member.role === "owner" ? "Владелец" : member.role === "editor" ? "Участник · редактирование" : "Наблюдатель · просмотр"} · {member.user.email}
                       </span>
                     </div>
-                    {member.role !== "owner" && <button onClick={() => handleRemove(member)} aria-label={`Удалить ${member.user.name}`} title="Удалить с доски" className="ml-auto rounded-full p-2 text-gray-500 hover:bg-red-50 hover:text-red-600">
-                      <UserRoundX size={18} />
-                    </button>}
+                    {member.role !== "owner" && (
+                      <button 
+                        onClick={() => handleRemove(member)} 
+                        aria-label={`Удалить ${member.user.name}`} 
+                        title="Удалить с доски" 
+                        className="ml-auto rounded-full p-2 text-gray-500 hover:bg-red-50 hover:text-red-600"
+                      >
+                        <UserRoundX size={18} />
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>

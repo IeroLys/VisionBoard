@@ -14,7 +14,7 @@ export type TestCircleObject = BaseObject & {
   type: "testCircle";
 };
 
-// Новый тип для текста
+
 export type TextObjectType = {
   id: string;
   type: "text";
@@ -32,5 +32,4 @@ export type ImageObject = BaseObject & {
   url: string;
 };
 
-// Объединяем все типы
 export type CanvasObject = TestRectangleObject | TestCircleObject | TextObjectType | ImageObject;

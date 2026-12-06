@@ -15,6 +15,15 @@ type Props = {
   onDragEnd: () => void;
 };
 
+function normalizeValue(val: string | number | undefined): number {
+  if (typeof val === "number") return val;
+  if (typeof val === "string") {
+    const num = parseFloat(val.replace("px", ""));
+    return isNaN(num) ? 0 : num;
+  }
+  return 0;
+}
+
 function renderContent(
   obj: CanvasObject,
   onEditText?: (e?: React.MouseEvent) => void
@@ -53,14 +62,26 @@ export default function ObjectWrapper({
   const [isDragging, setIsDragging] = useState(false);
   const isText = obj.type === "text";
 
+  // Нормализуем все числовые значения
+  const x = normalizeValue(obj.x);
+  const y = normalizeValue(obj.y);
+
+  // Для text объектов width и height не существуют в типе, используем "max-content"
+  const width = isText
+    ? "max-content"
+    : normalizeValue((obj as CanvasObject & { width?: number | string }).width);
+  const height = isText
+    ? "max-content"
+    : normalizeValue((obj as CanvasObject & { height?: number | string }).height);
+
   return (
     <div
       style={{
         position: "absolute",
-        left: obj.x,
-        top: obj.y,
-        width: isText ? "max-content" : (obj as any).width,
-        height: isText ? "max-content" : (obj as any).height,
+        left: x,
+        top: y,
+        width: width,
+        height: height,
         cursor: isDragging ? "grabbing" : "grab",
       }}
       onMouseDown={(e) => {
@@ -76,7 +97,6 @@ export default function ObjectWrapper({
     >
       {renderContent(obj, onEditText)}
 
-      {/* Рамка и крестик теперь показываются для ВСЕХ объектов, включая текст */}
       {isSelected && (
         <>
           <div
