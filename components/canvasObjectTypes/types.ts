@@ -4,6 +4,8 @@ export type BaseObject = {
   y: number;
   width: number;
   height: number;
+  rotation?: number;
+  color?: string;
 };
 
 export type TestRectangleObject = BaseObject & {
@@ -14,6 +16,9 @@ export type TestCircleObject = BaseObject & {
   type: "testCircle";
 };
 
+export type TestTriangleObject = BaseObject & {
+  type: "testTriangle";
+};
 
 export type TextObjectType = {
   id: string;
@@ -25,6 +30,8 @@ export type TextObjectType = {
   bold: boolean;
   italic: boolean;
   underline: boolean;
+  rotation?: number;
+  color?: string;
 };
 
 export type ImageObject = BaseObject & {
@@ -32,4 +39,4 @@ export type ImageObject = BaseObject & {
   url: string;
 };
 
-export type CanvasObject = TestRectangleObject | TestCircleObject | TextObjectType | ImageObject;
+export type CanvasObject = TestRectangleObject | TestCircleObject | TestTriangleObject | TextObjectType | ImageObject;

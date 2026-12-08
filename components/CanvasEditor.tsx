@@ -5,11 +5,11 @@ import Link from "next/link";
 import DOMPurify from "dompurify";
 import {
   ArrowLeft, MousePointer2, Pencil, Type, Image as ImageIcon,
-  Square, MessageCircle, Check, X, ChevronsRight, ChevronsLeft,
-  Minus, Plus, Bold, Italic, Underline, Eraser
+  Square, Circle, MessageCircle, Check, X, ChevronsRight, ChevronsLeft,
+  Minus, Plus, Bold, Italic, Underline, Eraser, Triangle
 } from "lucide-react";
 import TodoCard, { type TodoTask } from "@/components/todo-card";
-import { renameCanvas } from "@/lib/actions/canvases";
+import { renameCanvas, saveCanvasContent } from "@/lib/actions/canvases"; // <-- ИМПОРТ
 import ObjectWrapper from "@/components/canvasObjectTypes/ObjectWrapper";
 import type { CanvasObject } from "@/components/canvasObjectTypes/types";
 
@@ -17,6 +17,7 @@ declare global {
   interface Window {
     textTooltipTimer: ReturnType<typeof setTimeout>;
     brushTooltipTimer: ReturnType<typeof setTimeout>;
+    shapeTooltipTimer: ReturnType<typeof setTimeout>;
   }
 }
 
@@ -36,32 +37,6 @@ type Line = {
   size: number;
 };
 
-type ParsedData = {
-  objects?: CanvasObject[];
-  lines?: Line[];
-};
-
-const getInitialState = <T,>(key: keyof ParsedData, fallback: T, canvasId: string): T => {
-  if (typeof window === "undefined") {
-    return fallback;
-  }
-
-  try {
-    const saved = localStorage.getItem(`canvas-data-${canvasId}`);
-    if (saved) {
-      const parsed = JSON.parse(saved) as ParsedData;
-      if (key === "objects") return (parsed.objects ?? fallback) as T;
-      if (key === "lines") {
-        const validLines = (parsed.lines ?? []).filter((l): l is Line => l !== null && l.points !== undefined);
-        return validLines as T;
-      }
-    }
-  } catch (e) {
-    console.error("Ошибка загрузки данных:", e);
-  }
-  return fallback;
-};
-
 const normalizeObject = (obj: unknown): CanvasObject => {
   const o = obj as Record<string, unknown>;
   return {
@@ -71,13 +46,9 @@ const normalizeObject = (obj: unknown): CanvasObject => {
     width: Number(o.width) || 100,
     height: Number(o.height) || 100,
     fontSize: o.fontSize ? Number(o.fontSize) : 24,
+    rotation: o.rotation ? Number(o.rotation) : 0,
   } as unknown as CanvasObject;
 };
-
-const defaultObjects: CanvasObject[] = [
-  { id: "circle-1", type: "testCircle", x: 200, y: 200, width: 120, height: 120 },
-  { id: "rect-1", type: "testRectangle", x: 400, y: 300, width: 150, height: 100 },
-];
 
 export default function CanvasEditor({
   canvasId,
@@ -85,12 +56,14 @@ export default function CanvasEditor({
   initialTasks,
   projectId,
   readOnly = false,
+  initialContent = { objects: [], lines: [] }, // <-- ПРИНИМАЕМ ПРОПС
 }: {
   canvasId: string;
   canvasTitle: string;
   initialTasks: TodoTask[];
   projectId: string;
   readOnly?: boolean;
+  initialContent?: { objects: any[]; lines: any[] };
 }) {
   const [isTodoOpen, setIsTodoOpen] = useState(true);
   const [isDrawing, setIsDrawing] = useState(false);
@@ -106,19 +79,29 @@ export default function CanvasEditor({
 
   const getCtx = () => canvasRef.current?.getContext("2d") ?? null;
 
-  const [objects, setObjects] = useState<CanvasObject[]>(() => {
-    const initial = getInitialState("objects", defaultObjects, canvasId);
-    return (initial as CanvasObject[]).map(normalizeObject);
-  });
-  const [lines, setLines] = useState<Line[]>(() => {
-    const initial = getInitialState("lines", [], canvasId);
-    return (initial as Line[]).map((line) => ({
-      ...line,
-      points: line.points.map((p) => ({ x: Number(p.x) || 0, y: Number(p.y) || 0 })),
-      size: Number(line.size) || 3,
-    }));
-  });
+  // Инициализируем из пропсов
+  const [objects, setObjects] = useState<CanvasObject[]>(() => 
+    (initialContent.objects || []).map(normalizeObject)
+  );
+  const [lines, setLines] = useState<Line[]>(() => initialContent.lines || []);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  // Сохранение с задержкой (debounce)
+  useEffect(() => {
+    if (!isMounted || readOnly) return;
+
+    const timeoutId = setTimeout(async () => {
+      await saveCanvasContent(canvasId, { objects, lines });
+    }, 1000); // Сохраняем через 1 секунду после последнего изменения
+
+    return () => clearTimeout(timeoutId);
+  }, [objects, lines, canvasId, isMounted, readOnly]);
 
   const MIN_PERCENT = 20;
   const MAX_PERCENT = 500;
@@ -132,6 +115,9 @@ export default function CanvasEditor({
 
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const dragStart = useRef({ x: 0, y: 0, objX: 0, objY: 0 });
+
+  const [rotatingId, setRotatingId] = useState<string | null>(null);
+  const rotateStart = useRef({ centerX: 0, centerY: 0, startAngle: 0, objRotation: 0 });
 
   const [isZoomAnimating, setIsZoomAnimating] = useState(false);
 
@@ -164,6 +150,9 @@ export default function CanvasEditor({
   const [brushColor, setBrushColor] = useState("#000000");
   const [brushSize, setBrushSize] = useState(3);
   const [showBrushTooltip, setShowBrushTooltip] = useState(false);
+  
+  const [showShapeTooltip, setShowShapeTooltip] = useState(false);
+  const [shapeColor, setShapeColor] = useState("#6B78E5"); 
 
   const [textSettings, setTextSettings] = useState({
     fontSize: 24,
@@ -190,14 +179,6 @@ export default function CanvasEditor({
   const currentLine = useRef<Line | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(`canvas-data-${canvasId}`, JSON.stringify({ objects, lines }));
-    } catch (e) {
-      console.error("Ошибка сохранения данных:", e);
-    }
-  }, [objects, lines, canvasId]);
 
   useEffect(() => {
     const handleResize = () => {
@@ -382,6 +363,52 @@ export default function CanvasEditor({
     setDraggingId(null);
   };
 
+  const handleRotateStart = (e: React.MouseEvent, id: string) => {
+    if (readOnly) return;
+    setRotatingId(id);
+    
+    const obj = objects.find((o) => o.id === id);
+    if (!obj) return;
+
+    const rect = viewportRef.current?.getBoundingClientRect();
+    if (!rect) return;
+
+    const objWidth = obj.type === "text" ? 100 : (obj as any).width || 100;
+    const objHeight = obj.type === "text" ? 30 : (obj as any).height || 100;
+    
+    const worldCenterX = obj.x + objWidth / 2;
+    const worldCenterY = obj.y + objHeight / 2;
+
+    const screenCenterX = rect.left + worldCenterX * zoom + pan.x;
+    const screenCenterY = rect.top + worldCenterY * zoom + pan.y;
+
+    const startAngle = Math.atan2(e.clientY - screenCenterY, e.clientX - screenCenterX) * (180 / Math.PI);
+
+    rotateStart.current = {
+      centerX: screenCenterX,
+      centerY: screenCenterY,
+      startAngle,
+      objRotation: obj.rotation || 0,
+    };
+  };
+
+  const handleRotateMove = (e: React.MouseEvent) => {
+    if (readOnly || !rotatingId) return;
+    const { centerX, centerY, startAngle, objRotation } = rotateStart.current;
+
+    const currentAngle = Math.atan2(e.clientY - centerY, e.clientX - centerX) * (180 / Math.PI);
+    const deltaAngle = currentAngle - startAngle;
+    const newRotation = objRotation + deltaAngle;
+
+    setObjects((prev) =>
+      prev.map((o) => (o.id === rotatingId ? { ...o, rotation: newRotation } : o))
+    );
+  };
+
+  const handleRotateEnd = () => {
+    setRotatingId(null);
+  };
+
   const handleAddImage = (url: string, naturalWidth: number, naturalHeight: number) => {
     if (readOnly) return;
     const MAX_SIZE = 500;
@@ -428,6 +455,45 @@ export default function CanvasEditor({
     };
     reader.readAsDataURL(file);
     e1.target.value = "";
+  };
+
+  const handleAddShape = (type: "circle" | "rectangle" | "triangle") => {
+    if (readOnly) return;
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+
+    const rect = viewport.getBoundingClientRect();
+    const centerX = rect.width / 2;
+    const centerY = rect.height / 2;
+    
+    const width = 120;
+    const height = 120;
+
+    let objectType: CanvasObject["type"] = "testRectangle";
+    if (type === "circle") objectType = "testCircle";
+    if (type === "triangle") objectType = "testTriangle";
+
+    const newObject: CanvasObject = {
+      id: `shape-${Date.now()}`,
+      type: objectType,
+      x: (centerX - pan.x) / zoom - width / 2,
+      y: (centerY - pan.y) / zoom - height / 2,
+      width,
+      height,
+      color: shapeColor,
+    } as CanvasObject;
+
+    setObjects((prev) => [...prev, newObject]);
+    setSelectedId(newObject.id);
+    setShowShapeTooltip(false);
+    setActiveTool("hand");
+  };
+
+  const handleUpdateSelectedShape = (updates: Partial<CanvasObject>) => {
+    if (!selectedId) return;
+    setObjects((prev) =>
+      prev.map((o) => (o.id === selectedId ? ({ ...o, ...updates } as CanvasObject) : o))
+    );
   };
 
   useEffect(() => {
@@ -555,7 +621,6 @@ export default function CanvasEditor({
     else { setTitleError(result.error); }
   };
 
-  // --- РИСОВАНИЕ И СТИРАНИЕ ---
   const getCoords = (e: React.MouseEvent<HTMLElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
@@ -697,6 +762,7 @@ export default function CanvasEditor({
             } else {
               handlePanMove(e);
               handleObjectDragMove(e);
+              handleRotateMove(e);
             }
           }}
           onMouseUp={() => {
@@ -705,6 +771,7 @@ export default function CanvasEditor({
             } else {
               handlePanEnd();
               handleObjectDragEnd();
+              handleRotateEnd();
             }
           }}
           onMouseLeave={() => {
@@ -713,6 +780,7 @@ export default function CanvasEditor({
             } else {
               handlePanEnd();
               handleObjectDragEnd();
+              handleRotateEnd();
             }
           }}
           onClick={handleCanvasClick}
@@ -748,6 +816,7 @@ export default function CanvasEditor({
                     onEditText={(e) => handleEditText(obj, e)}
                     onDragStart={(e) => handleObjectDragStart(e, obj.id)}
                     onDragEnd={handleObjectDragEnd}
+                    onRotateStart={(e) => handleRotateStart(e, obj.id)}
                   />
                 );
               })}
@@ -931,7 +1000,6 @@ export default function CanvasEditor({
             )}
           </div>
 
-          {/* КНОПКА ЛАСТИКА */}
           <button
             onClick={() => setActiveTool("eraser")}
             className={`p-2 rounded-md transition-colors ${activeTool === "eraser" ? "bg-white text-[#6B78E5]" : "hover:bg-white/20 text-white"}`}
@@ -1050,9 +1118,95 @@ export default function CanvasEditor({
             style={{ display: "none" }}
           />
 
-          <button className="p-2 hover:bg-white/20 rounded-md transition-colors text-white" title="Прямоугольник">
-            <Square size={20} />
-          </button>
+          <div
+            className="relative"
+            onMouseEnter={() => {
+              clearTimeout(window.shapeTooltipTimer);
+              setShowShapeTooltip(true);
+            }}
+            onMouseLeave={() => {
+              window.shapeTooltipTimer = setTimeout(() => setShowShapeTooltip(false), 200);
+            }}
+          >
+            <button 
+              className={`p-2 rounded-md transition-colors ${showShapeTooltip ? "bg-white text-[#6B78E5]" : "hover:bg-white/20 text-white"}`}
+              title="Фигуры"
+            >
+              <Square size={20} />
+            </button>
+
+            {showShapeTooltip && (
+              <div
+                className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 bg-white rounded-[10px] shadow-xl border border-gray-200 p-3 flex flex-col gap-3 w-[200px] z-40"
+                onMouseEnter={() => clearTimeout(window.shapeTooltipTimer)}
+                onMouseLeave={() => {
+                  window.shapeTooltipTimer = setTimeout(() => setShowShapeTooltip(false), 200);
+                }}
+              >
+                <div>
+                  <span className="text-[12px] text-gray-600 mb-1 block">Цвет заливки:</span>
+                  <div 
+                    className="gap-1.5" 
+                    style={{ 
+                      display: "grid", 
+                      gridTemplateColumns: "repeat(6, 1fr)", 
+                      justifyItems: "center" 
+                    }}
+                  >
+                    {COLORS.map((c) => {
+                      const selectedObj = objects.find(o => o.id === selectedId);
+                      const currentColor = selectedObj?.color || shapeColor;
+                      
+                      return (
+                        <button
+                          key={c}
+                          onClick={() => {
+                            setShapeColor(c);
+                            if (selectedId) handleUpdateSelectedShape({ color: c });
+                          }}
+                          className={`w-5 h-5 rounded-full border ${currentColor === c ? 'border-main ring-2 ring-main/30' : 'border-gray-300'}`}
+                          style={{ backgroundColor: c }}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+                
+                <div className="flex flex-row gap-3 justify-center border-t pt-2 border-gray-100">
+                  <button 
+                    onClick={() => {
+                      if (selectedId) handleUpdateSelectedShape({ type: "testRectangle" } as any);
+                      else handleAddShape("rectangle");
+                    }}
+                    className={`flex flex-col items-center gap-1 transition-colors ${objects.find(o => o.id === selectedId)?.type === "testRectangle" ? "text-main" : "text-gray-700 hover:text-main"}`}
+                    title="Прямоугольник"
+                  >
+                    <Square size={24} />
+                  </button>
+                  <button 
+                    onClick={() => {
+                      if (selectedId) handleUpdateSelectedShape({ type: "testCircle" } as any);
+                      else handleAddShape("circle");
+                    }}
+                    className={`flex flex-col items-center gap-1 transition-colors ${objects.find(o => o.id === selectedId)?.type === "testCircle" ? "text-main" : "text-gray-700 hover:text-main"}`}
+                    title="Круг"
+                  >
+                    <Circle size={24} />
+                  </button>
+                  <button 
+                    onClick={() => {
+                      if (selectedId) handleUpdateSelectedShape({ type: "testTriangle" } as any);
+                      else handleAddShape("triangle");
+                    }}
+                    className={`flex flex-col items-center gap-1 transition-colors ${objects.find(o => o.id === selectedId)?.type === "testTriangle" ? "text-main" : "text-gray-700 hover:text-main"}`}
+                    title="Треугольник"
+                  >
+                    <Triangle size={24} />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
 
           <button className="p-2 hover:bg-white/20 rounded-md transition-colors text-white" title="Комментарии">
             <MessageCircle size={20} />

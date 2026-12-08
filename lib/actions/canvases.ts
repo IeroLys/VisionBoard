@@ -148,3 +148,28 @@ export async function renameCanvas(
   revalidatePath(`/canvas/${canvasId}`);
   return { ok: true, data: updated };
 }
+
+// ================= СОХРАНЕНИЕ И ЗАГРУЗКА КОНТЕНТА ХОЛСТА =================
+
+export async function saveCanvasContent(
+  canvasId: string,
+  content: { objects: any[]; lines: any[] },
+): Promise<ActionResult<null>> {
+  const userId = await getUserId();
+  if (!userId) return { ok: false, error: UNAUTHORIZED };
+
+  const found = await db.query.canvas.findFirst({
+    where: eq(canvas.id, canvasId),
+    columns: { projectId: true },
+  });
+  if (!found) return { ok: false, error: NOT_FOUND };
+
+  if (!(await canEditProject(found.projectId, userId))) return { ok: false, error: NOT_FOUND };
+
+  await db
+    .update(canvas)
+    .set({ content })
+    .where(eq(canvas.id, canvasId));
+
+  return { ok: true, data: null };
+}

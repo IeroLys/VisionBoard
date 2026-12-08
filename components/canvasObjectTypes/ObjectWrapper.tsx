@@ -1,7 +1,6 @@
 import { useState } from "react";
+import { RotateCw } from "lucide-react";
 import type { CanvasObject } from "./types";
-import TestCircleObject from "./TestCircleObject";
-import TestRectangleObject from "./TestRectangleObject";
 import TextObject from "./TextObject";
 import ImageObject from "./ImageObject";
 
@@ -13,6 +12,7 @@ type Props = {
   onEditText?: (e?: React.MouseEvent) => void;
   onDragStart: (e: React.MouseEvent) => void;
   onDragEnd: () => void;
+  onRotateStart?: (e: React.MouseEvent) => void;
 };
 
 function normalizeValue(val: string | number | undefined): number {
@@ -29,10 +29,42 @@ function renderContent(
   onEditText?: (e?: React.MouseEvent) => void
 ) {
   switch (obj.type) {
-    case "testCircle":
-      return <TestCircleObject obj={obj} />;
     case "testRectangle":
-      return <TestRectangleObject obj={obj} />;
+      return (
+        <div
+          style={{
+            width: "100%",
+            height: "100%",
+            backgroundColor: obj.color || "#6B78E5",
+            borderRadius: "4px",
+          }}
+        />
+      );
+
+    case "testCircle":
+      return (
+        <div
+          style={{
+            width: "100%",
+            height: "100%",
+            backgroundColor: obj.color || "#6B78E5",
+            borderRadius: "50%",
+          }}
+        />
+      );
+
+    case "testTriangle":
+      return (
+        <div
+          style={{
+            width: "100%",
+            height: "100%",
+            backgroundColor: obj.color || "#6B78E5",
+            clipPath: "polygon(50% 0%, 100% 100%, 0% 100%)",
+          }}
+        />
+      );
+
     case "text":
       return (
         <div
@@ -58,21 +90,38 @@ export default function ObjectWrapper({
   onEditText,
   onDragStart,
   onDragEnd,
+  onRotateStart,
 }: Props) {
   const [isDragging, setIsDragging] = useState(false);
   const isText = obj.type === "text";
 
-  // Нормализуем все числовые значения
   const x = normalizeValue(obj.x);
   const y = normalizeValue(obj.y);
 
-  // Для text объектов width и height не существуют в типе, используем "max-content"
   const width = isText
     ? "max-content"
     : normalizeValue((obj as CanvasObject & { width?: number | string }).width);
   const height = isText
     ? "max-content"
     : normalizeValue((obj as CanvasObject & { height?: number | string }).height);
+
+  const buttonStyle: React.CSSProperties = {
+    position: "absolute",
+    width: 24,
+    height: 24,
+    borderRadius: "50%",
+    background: "#6B78E5",
+    color: "white",
+    cursor: "pointer",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    border: "2px solid white",
+    boxShadow: "0 2px 4px rgba(0,0,0,0.15)",
+    zIndex: 10,
+    userSelect: "none",
+    WebkitUserSelect: "none",
+  };
 
   return (
     <div
@@ -83,6 +132,8 @@ export default function ObjectWrapper({
         width: width,
         height: height,
         cursor: isDragging ? "grabbing" : "grab",
+        transform: `rotate(${obj.rotation || 0}deg)`,
+        transformOrigin: "center center",
       }}
       onMouseDown={(e) => {
         e.stopPropagation();
@@ -107,6 +158,7 @@ export default function ObjectWrapper({
               pointerEvents: "none",
             }}
           />
+
           <button
             onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => {
@@ -115,24 +167,29 @@ export default function ObjectWrapper({
             }}
             aria-label="Удалить"
             style={{
-              position: "absolute",
-              top: -15,
-              right: -15,
-              width: 24,
-              height: 24,
-              borderRadius: "50%",
-              background: "#6B78E5",
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: 14,
-              lineHeight: 1,
-              color: "white",
+              ...buttonStyle,
+              top: -30,
+              right: -30,
             }}
           >
             ✕
           </button>
+
+          <div
+            onMouseDown={(e) => {
+              e.stopPropagation();
+              if (onRotateStart) onRotateStart(e);
+            }}
+            style={{
+              ...buttonStyle,
+              top: -30,
+              left: -30,
+              cursor: "grab",
+            }}
+            title="Вращать"
+          >
+            <RotateCw size={14} strokeWidth={2.5} />
+          </div>
         </>
       )}
     </div>

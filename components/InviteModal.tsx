@@ -80,6 +80,9 @@ export default function InviteModal({
     }
   };
 
+  // Убираем возможные дубликаты участников перед рендером
+  const uniqueMembers = Array.from(new Map(members.map((m) => [m.userId, m])).values());
+
   return (
     <div
       role="dialog"
@@ -131,7 +134,7 @@ export default function InviteModal({
           <div className="bg-white rounded-[15px] max-h-[200px] overflow-y-auto scrollbar-hide border-2 border-transparent">
             {membersLoading ? (
               <p className="p-6 text-center text-gray-500">Загружаем участников…</p>
-            ) : members.length === 0 ? (
+            ) : uniqueMembers.length === 0 ? (
               <div className="p-6 text-center min-h-[100px] flex items-center justify-center">
                 <p className="text-[16px] text-black font-['Inter']">
                   Здесь пока никого нет, поделитесь<br />ссылкой для приглашения
@@ -139,7 +142,7 @@ export default function InviteModal({
               </div>
             ) : (
               <ul className="flex flex-col">
-                {members.map((member) => (
+                {uniqueMembers.map((member) => (
                   <li
                     key={member.userId}
                     className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors cursor-default shrink-0 border-b border-gray-100 last:border-0"

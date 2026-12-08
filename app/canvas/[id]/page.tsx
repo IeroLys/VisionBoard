@@ -18,6 +18,7 @@ export default async function CanvasPage({ params }: { params: Promise<{ id: str
       initialTasks={canvas.tasks} 
       projectId={canvas.project.id} 
       readOnly={canvas.currentRole === "viewer"}
+      initialContent={canvas.content || { objects: [], lines: [] }}
     />
   );
 }
