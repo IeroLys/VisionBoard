@@ -3,6 +3,7 @@ import type { CanvasObject } from "./types";
 import TestCircleObject from "./TestCircleObject";
 import TestRectangleObject from "./TestRectangleObject";
 import ImageObject from "./ImageObject";
+import TextObject from "./TextObject";
 
 type Props = {
   obj: CanvasObject;
@@ -10,13 +11,15 @@ type Props = {
   onSelect: () => void;
   onDelete: () => void;
   onDragStart: (e: React.MouseEvent) => void;
-  onDragEnd: () => void; 
+  onDragEnd: () => void;
   onResizeStart: (e: React.MouseEvent) => void;
+  onEditText?: (e?: React.MouseEvent) => void;
 };
 
-
-{/* Обертка для любых объектов. Добавляет возможность выделения и удаления */}
-function renderContent(obj: CanvasObject) {
+function renderContent(
+  obj: CanvasObject,
+  onEditText?: (e?: React.MouseEvent) => void
+) {
   switch (obj.type) {
     case "testCircle":
       return <TestCircleObject obj={obj} />;
@@ -24,23 +27,44 @@ function renderContent(obj: CanvasObject) {
       return <TestRectangleObject obj={obj} />;
     case "image":
       return <ImageObject obj={obj} />;
-    default:
+    case "text":
+      return (
+        <div
+          onDoubleClick={onEditText}
+          style={{ cursor: "pointer", userSelect: "none" }}
+        >
+          <TextObject obj={obj} />
+        </div>
+      );
+    default: {
       const _: never = obj;
       return _;
+    }
   }
 }
 
-export default function ObjectWrapper({ obj, isSelected, onSelect, onDelete, onDragStart, onDragEnd, onResizeStart }: Props) {
+export default function ObjectWrapper({
+  obj,
+  isSelected,
+  onSelect,
+  onDelete,
+  onDragStart,
+  onDragEnd,
+  onResizeStart,
+  onEditText,
+}: Props) {
   const [isDragging, setIsDragging] = useState(false);
+  const isText = obj.type === "text";
+
   return (
     <div
       style={{
         position: "absolute",
         left: obj.x,
         top: obj.y,
-        width: obj.width,
-        height: obj.height,
-        cursor: isDragging ? "grabbing" : "grab"
+        width: isText ? "max-content" : obj.width,
+        height: isText ? "max-content" : obj.height,
+        cursor: isDragging ? "grabbing" : "grab",
       }}
       onMouseDown={(e) => {
         e.stopPropagation();
@@ -53,7 +77,7 @@ export default function ObjectWrapper({ obj, isSelected, onSelect, onDelete, onD
         setIsDragging(false);
       }}
     >
-      {renderContent(obj)}
+      {renderContent(obj, onEditText)}
 
       {isSelected && (
         <>
@@ -86,12 +110,12 @@ export default function ObjectWrapper({ obj, isSelected, onSelect, onDelete, onD
               justifyContent: "center",
               fontSize: 14,
               lineHeight: 1,
+              color: "white",
             }}
           >
             ✕
           </button>
 
-          {/* кнопка изменения размера */}
           <button
             onMouseDown={(e) => {
               e.stopPropagation();

@@ -1,6 +1,6 @@
 export type BaseObject = {
   id: string;
-  x: number;       
+  x: number;
   y: number;
   width: number;
   height: number;
@@ -14,9 +14,22 @@ export type TestCircleObject = BaseObject & {
   type: "testCircle";
 };
 
+// Новый тип для текста
+export type TextObjectType = {
+  id: string;
+  type: "text";
+  x: number;
+  y: number;
+  text: string;
+  fontSize: number;
+  bold: boolean;
+  italic: boolean;
+  underline: boolean;
+};
+
 export type ImageObject = BaseObject & {
   type: "image";
   url: string;
 };
 
-export type CanvasObject = TestRectangleObject | TestCircleObject | ImageObject;
+export type CanvasObject = TestRectangleObject | TestCircleObject | TextObjectType | ImageObject;
