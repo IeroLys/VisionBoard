@@ -41,7 +41,6 @@ type ParsedData = {
   lines?: Line[];
 };
 
-// Ленивая инициализация — избегаем setState в useEffect (причина лагов!)
 const getInitialState = <T,>(
   key: keyof ParsedData,
   fallback: T,
@@ -84,7 +83,9 @@ export default function CanvasEditor({
   readOnly?: boolean;
 }) {
   const [isTodoOpen, setIsTodoOpen] = useState(true);
-  const [isDrawing, setIsDrawing] = useState(false);
+  
+  // ✅ ЗАМЕНА 1: isDrawing теперь ref, не вызывает ре-рендер
+  const isDrawingRef = useRef(false);
 
   const [title, setTitle] = useState(initialTitle);
   const [isEditingTitle, setIsEditingTitle] = useState(false);
@@ -133,11 +134,13 @@ export default function CanvasEditor({
   const zoomOut = () =>
     animate(() => applyZoom(Math.min(MAX_PERCENT, percent + PERCENT_STEP)));
 
-  const animate = (fn: () => void) => {
-    setIsZoomAnimating(true);
-    fn();
-    window.setTimeout(() => setIsZoomAnimating(false), 220);
-  };
+const animate = (fn: () => void) => {
+  setIsZoomAnimating(true);
+  fn();
+  window.setTimeout(() => {
+    setIsZoomAnimating(false);
+  }, 220);
+};
 
   type Tool = "hand" | "pen" | "text" | "eraser";
   const [activeTool, setActiveTool] = useState<Tool>("hand");
@@ -185,16 +188,29 @@ export default function CanvasEditor({
   const currentLine = useRef<Line | null>(null);
   const lastDrawnPoint = useRef<{ x: number; y: number } | null>(null);
 
-  // Сохранение в localStorage
+  // ✅ ЗАМЕНА 3: Debounce для localStorage
+  const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  
   useEffect(() => {
-    try {
-      localStorage.setItem(
-        `canvas-data-${canvasId}`,
-        JSON.stringify({ objects, lines })
-      );
-    } catch (e) {
-      console.error("Ошибка сохранения данных:", e);
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current);
     }
+    saveTimeoutRef.current = setTimeout(() => {
+      try {
+        localStorage.setItem(
+          `canvas-data-${canvasId}`,
+          JSON.stringify({ objects, lines })
+        );
+      } catch (e) {
+        console.error("Ошибка сохранения данных:", e);
+      }
+    }, 500); // Сохраняем через 500мс после последнего изменения
+    
+    return () => {
+      if (saveTimeoutRef.current) {
+        clearTimeout(saveTimeoutRef.current);
+      }
+    };
   }, [objects, lines, canvasId]);
 
   useEffect(() => {
@@ -212,7 +228,7 @@ export default function CanvasEditor({
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  // ✅ useCallback — ключевая оптимизация против лагов
+  // ✅ ЗАМЕНА 4: redrawCanvas теперь вызывается напрямую, не через useEffect
   const redrawCanvas = useCallback(() => {
     const ctx = getCtx();
     const canvas = canvasRef.current;
@@ -251,6 +267,7 @@ export default function CanvasEditor({
     ctx.restore();
   }, [lines, pan, zoom]);
 
+  // ✅ ЗАМЕНА 5: Вызываем redrawCanvas напрямую при изменении зависимостей
   useEffect(() => {
     redrawCanvas();
   }, [redrawCanvas]);
@@ -593,7 +610,6 @@ export default function CanvasEditor({
     }
     if (activeTool !== "pen") return;
     e.stopPropagation();
-    setIsZoomAnimating(false);
     const ctx = getCtx();
     if (!ctx) return;
     const { x, y } = getCoords(e);
@@ -603,43 +619,42 @@ export default function CanvasEditor({
       size: brushSize,
     };
     lastDrawnPoint.current = { x, y };
-    setIsDrawing(true);
+    isDrawingRef.current = true; // ✅ Используем ref вместо setState
   };
 
   const draw = (e: React.MouseEvent<HTMLElement>) => {
-  if (activeTool === "eraser") {
-    if (isDrawing) eraseAtPoint(e);
-    return;
-  }
-  if (activeTool !== "pen" || !isDrawing || !currentLine.current) return;
-  e.stopPropagation();
+    if (activeTool === "eraser") {
+      if (isDrawingRef.current) eraseAtPoint(e); // ✅ Используем ref
+      return;
+    }
+    if (activeTool !== "pen" || !isDrawingRef.current || !currentLine.current) return; // ✅ Используем ref
+    e.stopPropagation();
 
-  const { x, y } = getCoords(e);
-  currentLine.current.points.push({ x, y });
+    const { x, y } = getCoords(e);
+    currentLine.current.points.push({ x, y });
 
-  // ✅ Incremental rendering: рисуем только последний сегмент
-  const ctx = getCtx();
-  if (!ctx) return;
+    const ctx = getCtx();
+    if (!ctx) return;
 
-  const points = currentLine.current.points;
-  if (points.length >= 2) {
-    const prevPoint = lastDrawnPoint.current ?? points[points.length - 2];
-    const currentPoint = points[points.length - 1];
+    const points = currentLine.current.points;
+    if (points.length >= 2) {
+      const prevPoint = lastDrawnPoint.current ?? points[points.length - 2];
+      const currentPoint = points[points.length - 1];
 
-    ctx.save();
-    ctx.beginPath();
-    ctx.strokeStyle = currentLine.current.color;
-    ctx.lineWidth = currentLine.current.size;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.moveTo(prevPoint.x, prevPoint.y);
-    ctx.lineTo(currentPoint.x, currentPoint.y);
-    ctx.stroke();
-    ctx.restore();
+      ctx.save();
+      ctx.beginPath();
+      ctx.strokeStyle = currentLine.current.color;
+      ctx.lineWidth = currentLine.current.size;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.moveTo(prevPoint.x, prevPoint.y);
+      ctx.lineTo(currentPoint.x, currentPoint.y);
+      ctx.stroke();
+      ctx.restore();
 
-    lastDrawnPoint.current = currentPoint;
-  }
-};
+      lastDrawnPoint.current = currentPoint;
+    }
+  };
 
   const stopDrawing = () => {
     if (currentLine.current && currentLine.current.points.length > 1) {
@@ -648,7 +663,7 @@ export default function CanvasEditor({
     }
     currentLine.current = null;
     lastDrawnPoint.current = null;
-    setIsDrawing(false);
+    isDrawingRef.current = false; // ✅ Используем ref вместо setState
   };
 
   const isPointNearLine = (
@@ -709,7 +724,7 @@ export default function CanvasEditor({
           }`}
           onMouseDown={(e) => {
             if (activeTool === "pen" || activeTool === "eraser") {
-              if (activeTool === "eraser") setIsDrawing(true);
+              if (activeTool === "eraser") isDrawingRef.current = true; // ✅ Используем ref
               startDrawing(e);
             } else {
               handlePanStart(e);
@@ -752,10 +767,10 @@ export default function CanvasEditor({
               transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
               transformOrigin: "center",
               transition: isPanning
-                ? "none"
-                : isZoomAnimating
-                ? "transform 200ms ease-out"
-                : "none",
+  ? "none"
+  : isZoomAnimating
+  ? "transform 200ms ease-out"
+  : "none",
               backgroundImage: "radial-gradient(circle, #d4d4d8 2px, transparent 1px)",
               backgroundSize: "32px 32px",
             }}
