@@ -1,7 +1,25 @@
 import { relations } from "drizzle-orm";
-import { pgEnum, pgTable, text, timestamp, boolean, index, primaryKey, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgEnum, pgTable, text, timestamp, boolean, index, primaryKey, uniqueIndex, jsonb } from "drizzle-orm/pg-core";
 
 export const projectRole = pgEnum("project_role", ["editor", "viewer"]);
+
+// ✅ 1. Создаем строгий тип для данных канвы, чтобы избежать 'any'
+export type CanvasData = {
+  objects: {
+    id: string;
+    type: string;
+    x: number;
+    y: number;
+    width?: number;
+    height?: number;
+    [key: string]: unknown; // Безопасная альтернатива 'any' для text, url, fontSize и т.д.
+  }[];
+  lines: {
+    points: { x: number; y: number }[];
+    color: string;
+    size: number;
+  }[];
+};
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -163,6 +181,10 @@ export const canvas = pgTable(
     projectId: text("project_id")
       .notNull()
       .references(() => project.id, { onDelete: "cascade" }),
+    // ✅ 2. Используем строгий тип и корректное значение по умолчанию
+    data: jsonb("data")
+      .$type<CanvasData>()
+      .default({ objects: [], lines: [] }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
       .defaultNow()

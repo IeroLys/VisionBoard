@@ -1,0 +1,1 @@
+ALTER TABLE "canvas" ADD COLUMN "data" jsonb DEFAULT '{"objects":[],"lines":[]}'::jsonb;

@@ -6,10 +6,10 @@ import DOMPurify from "dompurify";
 import {
   ArrowLeft, MousePointer2, Pencil, Type, Image as ImageIcon,
   Square, MessageCircle, Check, X, ChevronsRight, ChevronsLeft,
-  Minus, Plus, Bold, Italic, Underline, Eraser,
+  Minus, Plus, Bold, Italic, Underline, Eraser, Undo2, Redo2,
 } from "lucide-react";
 import TodoCard, { type TodoTask } from "@/components/todo-card";
-import { renameCanvas } from "@/lib/actions/canvases";
+import { renameCanvas, saveCanvasData } from "@/lib/actions/canvases";
 import ObjectWrapper from "@/components/canvasObjectTypes/ObjectWrapper";
 import type { CanvasObject } from "@/components/canvasObjectTypes/types";
 
@@ -36,34 +36,6 @@ type Line = {
   size: number;
 };
 
-type ParsedData = {
-  objects?: CanvasObject[];
-  lines?: Line[];
-};
-
-const getInitialState = <T,>(
-  key: keyof ParsedData,
-  fallback: T,
-  canvasId: string
-): T => {
-  try {
-    const saved = localStorage.getItem(`canvas-data-${canvasId}`);
-    if (saved) {
-      const parsed = JSON.parse(saved) as ParsedData;
-      if (key === "objects") return (parsed.objects ?? fallback) as T;
-      if (key === "lines") {
-        const valid = (parsed.lines ?? []).filter(
-          (l): l is Line => l !== null && l.points !== undefined
-        );
-        return valid as T;
-      }
-    }
-  } catch (e) {
-    console.error("Ошибка загрузки данных:", e);
-  }
-  return fallback;
-};
-
 const defaultObjects: CanvasObject[] = [
   { id: "circle-1", type: "testCircle", x: 200, y: 200, width: 120, height: 120 },
   { id: "rect-1", type: "testRectangle", x: 400, y: 300, width: 150, height: 100 },
@@ -77,12 +49,16 @@ export default function CanvasEditor({
   initialTasks,
   projectId,
   readOnly = false,
+  initialObjects = [],
+  initialLines = [],
 }: {
   canvasId: string;
   canvasTitle: string;
   initialTasks: TodoTask[];
   projectId: string;
   readOnly?: boolean;
+  initialObjects?: CanvasObject[];
+  initialLines?: Line[];
 }) {
   const [isTodoOpen, setIsTodoOpen] = useState(true);
   const isDrawingRef = useRef(false);
@@ -99,12 +75,25 @@ export default function CanvasEditor({
 
   const getCtx = useCallback(() => canvasRef.current?.getContext("2d") ?? null, []);
 
-  const [objects, setObjects] = useState<CanvasObject[]>(() =>
-    getInitialState("objects", defaultObjects, canvasId)
+  // ✅ 1. Безопасная инициализация без useEffect
+  const initialObjs = useMemo(
+    () => (initialObjects.length > 0 ? initialObjects : defaultObjects),
+    [initialObjects]
   );
-  const [lines, setLines] = useState<Line[]>(() =>
-    getInitialState("lines", [], canvasId)
-  );
+
+  const [objects, setObjects] = useState<CanvasObject[]>(initialObjs);
+  const [lines, setLines] = useState<Line[]>(initialLines);
+
+  // ✅ Инициализируем историю сразу начальными данными
+  const [history, setHistory] = useState<{ objects: CanvasObject[]; lines: Line[] }[]>([
+    { objects: initialObjs, lines: initialLines },
+  ]);
+  const [historyStep, setHistoryStep] = useState(0);
+  
+  // Ref используется ТОЛЬКО внутри колбэков для избежания stale closure. 
+  // Чтение ref.current внутри функции (не во время рендера) НЕ вызывает ошибок линтера.
+  const historyStepRef = useRef(0);
+
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const MIN_PERCENT = 20;
@@ -114,9 +103,7 @@ export default function CanvasEditor({
   const zoom = 100 / percent;
 
   const [pan, setPan] = useState({ x: 0, y: 0 });
-
   const [isZoomAnimating, setIsZoomAnimating] = useState(false);
-
   const [activeTool, setActiveTool] = useState<"hand" | "pen" | "text" | "eraser">("hand");
 
   const [brushColor, setBrushColor] = useState("#000000");
@@ -161,10 +148,26 @@ export default function CanvasEditor({
 
   const currentLine = useRef<Line | null>(null);
   const lastDrawnPoint = useRef<{ x: number; y: number } | null>(null);
-
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // ✅ 1. Сначала чистые функции без зависимостей
+  // ✅ 2. Функция явного добавления в историю (вызывается только при завершении действия)
+  const addToHistory = useCallback((newObjects: CanvasObject[], newLines: Line[]) => {
+    setHistory((prevHistory) => {
+      const currentStep = historyStepRef.current;
+      const newHistory = prevHistory.slice(0, currentStep + 1);
+      newHistory.push({ objects: newObjects, lines: newLines });
+
+      if (newHistory.length > 30) {
+        newHistory.shift();
+      } else {
+        historyStepRef.current += 1;
+      }
+
+      setHistoryStep(historyStepRef.current);
+      return newHistory;
+    });
+  }, []);
+
   const isPointNearLine = useCallback((px: number, py: number, line: Line, threshold: number) => {
     const points = line.points;
     for (let i = 0; i < points.length - 1; i++) {
@@ -186,50 +189,40 @@ export default function CanvasEditor({
     return false;
   }, []);
 
-  // ✅ 2. getCoords — корректный обратный преобразование для CSS transform-origin:center
-  // CSS: screen = zoom*world + pan + center*(1-zoom)
-  // Inverse: world = (screen - pan - center*(1-zoom)) / zoom
   const getCoords = useCallback((e: React.MouseEvent<HTMLElement>) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return { x: 0, y: 0 };
-
-    const rect = canvas.getBoundingClientRect();
-    const rawX = e.clientX - rect.left;
-    const rawY = e.clientY - rect.top;
-
-    const w = rect.width;
-    const h = rect.height;
-
-    const x = (rawX - pan.x - (w / 2) * (1 - zoom)) / zoom;
-    const y = (rawY - pan.y - (h / 2) * (1 - zoom)) / zoom;
-
-    return { x, y };
+    const viewport = viewportRef.current;
+    if (!viewport) return { x: 0, y: 0 };
+    const rect = viewport.getBoundingClientRect();
+    const screenX = e.clientX - rect.left;
+    const screenY = e.clientY - rect.top;
+    return {
+      x: (screenX - pan.x) / zoom,
+      y: (screenY - pan.y) / zoom,
+    };
   }, [pan, zoom]);
 
-  // ✅ 3. eraseAtPoint — зависит от getCoords, isPointNearLine, zoom
   const eraseAtPoint = useCallback((e: React.MouseEvent<HTMLElement>) => {
     const { x, y } = getCoords(e);
-    setLines((prevLines) =>
-      prevLines.filter((line) => {
+    setLines((prevLines) => {
+      const newLines = prevLines.filter((line) => {
         if (!line || !line.points) return false;
         return !isPointNearLine(x, y, line, 15 / zoom);
-      })
-    );
-  }, [getCoords, isPointNearLine, zoom]);
+      });
+      if (newLines.length !== prevLines.length) {
+        addToHistory(objects, newLines);
+      }
+      return newLines;
+    });
+  }, [getCoords, isPointNearLine, zoom, objects, addToHistory]);
 
-  // ✅ 4. startDrawing — зависит от eraseAtPoint, getCoords, getCtx
   const startDrawing = useCallback((e: React.MouseEvent<HTMLElement>) => {
     if (activeToolRef.current === "eraser") {
       eraseAtPoint(e);
       return;
     }
-
     if (activeToolRef.current !== "pen") return;
     e.stopPropagation();
     setIsZoomAnimating(false);
-
-    const ctx = getCtx();
-    if (!ctx) return;
 
     const { x, y } = getCoords(e);
     currentLine.current = {
@@ -239,15 +232,13 @@ export default function CanvasEditor({
     };
     lastDrawnPoint.current = { x, y };
     isDrawingRef.current = true;
-  }, [eraseAtPoint, getCoords, getCtx, brushColor, brushSize]);
+  }, [eraseAtPoint, getCoords, brushColor, brushSize]);
 
-  // ✅ 5. draw — инкрементальный рендеринг напрямую в мировых координатах
   const draw = useCallback((e: React.MouseEvent<HTMLElement>) => {
     if (activeToolRef.current === "eraser") {
       if (isDrawingRef.current) eraseAtPoint(e);
       return;
     }
-
     if (activeToolRef.current !== "pen" || !isDrawingRef.current || !currentLine.current) return;
     e.stopPropagation();
 
@@ -262,10 +253,6 @@ export default function CanvasEditor({
       const prevPoint = lastDrawnPoint.current ?? points[points.length - 2];
       const currentPoint = points[points.length - 1];
 
-      // Сохраняем текущий трансформ, рисуем в мировых координатах
-      // Canvas находится внутри div с CSS-трансформом, поэтому мировые координаты
-      // автоматически отображаются правильно через CSS transform родителя.
-      // Нужно только учесть DPR масштабирование.
       const dpr = window.devicePixelRatio || 1;
       ctx.save();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -283,125 +270,109 @@ export default function CanvasEditor({
     }
   }, [eraseAtPoint, getCoords, getCtx]);
 
-  // ✅ 6. stopDrawing
   const stopDrawing = useCallback(() => {
     if (currentLine.current && currentLine.current.points.length > 1) {
       const lineToSave = { ...currentLine.current };
-      setLines((prev) => [...prev, lineToSave]);
+      setLines((prev) => {
+        const newLines = [...prev, lineToSave];
+        addToHistory(objects, newLines);
+        return newLines;
+      });
     }
     currentLine.current = null;
     lastDrawnPoint.current = null;
     isDrawingRef.current = false;
-  }, []);
+  }, [objects, addToHistory]);
 
-  // ✅ 7. handleSaveText — зависит от textInput, textSettings
   const handleSaveText = useCallback(() => {
     if (!textInput.visible) return;
-
     const rawHtml = textareaRef.current?.innerHTML || htmlRef.current;
-
     const normalizedHtml = rawHtml
       .replace(/<div[^>]*>/gi, "<br>")
       .replace(/<\/div>/gi, "")
       .replace(/<p[^>]*>/gi, "<br>")
       .replace(/<\/p>/gi, "");
-
     const htmlContent = DOMPurify.sanitize(normalizedHtml, SANITIZE_CONFIG);
-
     const strippedContent = htmlContent.replace(/<[^>]*>/g, "").trim();
 
     if (strippedContent) {
       if (textInput.editingId) {
-        setObjects((prev) =>
-          prev.map((o) =>
+        setObjects((prev) => {
+          const next = prev.map((o) =>
             o.id === textInput.editingId && o.type === "text"
-              ? {
-                  ...o,
-                  text: htmlContent,
-                  fontSize: textSettings.fontSize,
-                  bold: textSettings.bold,
-                  italic: textSettings.italic,
-                  underline: textSettings.underline
-                }
+              ? { ...o, text: htmlContent, fontSize: textSettings.fontSize, bold: textSettings.bold, italic: textSettings.italic, underline: textSettings.underline }
               : o
-          )
-        );
+          );
+          addToHistory(next, lines);
+          return next;
+        });
       } else {
-        const newObj: CanvasObject = {
-          id: `text-${Date.now()}`,
-          type: "text",
-          x: textInput.x,
-          y: textInput.y,
-          text: htmlContent,
-          fontSize: textSettings.fontSize,
-          bold: textSettings.bold,
-          italic: textSettings.italic,
-          underline: textSettings.underline,
-        };
-        setObjects((prev) => [...prev, newObj]);
+        setObjects((prev) => {
+          const newObj: CanvasObject = {
+            id: `text-${Date.now()}`,
+            type: "text",
+            x: textInput.x,
+            y: textInput.y,
+            text: htmlContent,
+            fontSize: textSettings.fontSize,
+            bold: textSettings.bold,
+            italic: textSettings.italic,
+            underline: textSettings.underline,
+          };
+          const next = [...prev, newObj];
+          addToHistory(next, lines);
+          return next;
+        });
       }
     } else if (textInput.editingId) {
-      setObjects((prev) => prev.filter((o) => o.id !== textInput.editingId));
+      setObjects((prev) => {
+        const next = prev.filter((o) => o.id !== textInput.editingId);
+        addToHistory(next, lines);
+        return next;
+      });
     }
-
     htmlRef.current = "";
     setTextInput({ visible: false, x: 0, y: 0, value: "", editingId: undefined });
     setActiveTool("hand");
     activeToolRef.current = "hand";
-  }, [textInput, textSettings]);
+  }, [textInput, textSettings, lines, addToHistory]);
 
-  // ✅ 8. handleCanvasClick — зависит от handleSaveText
   const handleCanvasClick = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     if (activeToolRef.current === "pen" || activeToolRef.current === "eraser") return;
-
     if (textInput.visible) {
       handleSaveText();
       return;
     }
-
     if (activeToolRef.current === "text") {
       const rect = viewportRef.current?.getBoundingClientRect();
       if (!rect) return;
-      const x = (e.clientX - rect.left - pan.x - (rect.width / 2) * (1 - zoom)) / zoom;
-      const y = (e.clientY - rect.top - pan.y - (rect.height / 2) * (1 - zoom)) / zoom;
-
+      const x = (e.clientX - rect.left - pan.x) / zoom;
+      const y = (e.clientY - rect.top - pan.y) / zoom;
       htmlRef.current = "";
       setTextInput({ visible: true, x, y, value: "" });
     }
   }, [handleSaveText, pan, zoom, textInput.visible]);
 
-  // ✅ 9. applyZoom — ИСПРАВЛЕНО: корректная центровка на середину viewport при transform-origin:center
   const applyZoom = useCallback((newPercent: number) => {
     const viewport = viewportRef.current;
     if (!viewport) return;
     const rect = viewport.getBoundingClientRect();
     const centerX = rect.width / 2;
     const centerY = rect.height / 2;
-
     const newZoom = 100 / newPercent;
-
-    // Мировая точка под центром экрана должна остаться там же после зума
-    // screen_center = z_old * wx + pan_old + c*(1-z_old)  →  wx = (c - pan_old - c*(1-z_old)) / z_old
-    const wx = (centerX - pan.x - centerX * (1 - zoom)) / zoom;
-    const wy = (centerY - pan.y - centerY * (1 - zoom)) / zoom;
-
-    // Новый pan так, чтобы та же мировая точка осталась в центре:
-    // c = z_new * wx + pan_new + c*(1-z_new)  →  pan_new = c - z_new*wx - c*(1-z_new)
-    const newPanX = centerX - newZoom * wx - centerX * (1 - newZoom);
-    const newPanY = centerY - newZoom * wy - centerY * (1 - newZoom);
-
+    const factor = newZoom / zoom;
+    const newPanX = pan.x - (centerX - pan.x) * (factor - 1);
+    const newPanY = pan.y - (centerY - pan.y) * (factor - 1);
     setPan({ x: newPanX, y: newPanY });
     setPercent(newPercent);
   }, [pan, zoom]);
 
-  // ✅ 10. animate — без зависимостей
   const animate = useCallback((fn: () => void) => {
     setIsZoomAnimating(true);
     fn();
     window.setTimeout(() => setIsZoomAnimating(false), 220);
   }, []);
 
-  // ✅ 11. zoomIn/zoomOut — зависят от animate, applyZoom
   const zoomIn = useCallback(() =>
     animate(() => applyZoom(Math.max(MIN_PERCENT, percent - PERCENT_STEP))),
   [animate, applyZoom, percent]);
@@ -410,10 +381,8 @@ export default function CanvasEditor({
     animate(() => applyZoom(Math.min(MAX_PERCENT, percent + PERCENT_STEP))),
   [animate, applyZoom, percent]);
 
-  // ✅ Остальные обработчики
   const handlePanStart = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     if ((activeToolRef.current === "pen" || activeToolRef.current === "eraser") && e.button === 0) return;
-
     setSelectedId(null);
     const isLeftHand = e.button === 0 && activeToolRef.current === "hand";
     const isMiddle = e.button === 1;
@@ -433,43 +402,39 @@ export default function CanvasEditor({
   const handlePanEnd = useCallback(() => setIsPanning(false), []);
 
   const handleDeleteObject = useCallback((id: string) => {
-    setObjects((prev) => prev.filter((o) => o.id !== id));
+    setObjects((prev) => {
+      const next = prev.filter((o) => o.id !== id);
+      addToHistory(next, lines);
+      return next;
+    });
     setSelectedId(null);
-  }, []);
+  }, [lines, addToHistory]);
 
   const handleObjectDragStart = useCallback((e: React.MouseEvent, id: string) => {
     setSelectedId(id);
     setDraggingId(id);
     const obj = objects.find((o) => o.id === id);
     if (!obj || !("width" in obj)) return;
-    dragStart.current = {
-      x: e.clientX,
-      y: e.clientY,
-      objX: obj.x,
-      objY: obj.y,
-    };
+    dragStart.current = { x: e.clientX, y: e.clientY, objX: obj.x, objY: obj.y };
   }, [objects]);
 
   const handleObjectDragMove = useCallback((e: React.MouseEvent) => {
     if (!draggingId) return;
     const dx = e.clientX - dragStart.current.x;
     const dy = e.clientY - dragStart.current.y;
-    const worldDx = dx / zoom;
-    const worldDy = dy / zoom;
     setObjects((prev) =>
       prev.map((obj) =>
         obj.id === draggingId
-          ? {
-              ...obj,
-              x: dragStart.current.objX + worldDx,
-              y: dragStart.current.objY + worldDy,
-            }
+          ? { ...obj, x: dragStart.current.objX + dx / zoom, y: dragStart.current.objY + dy / zoom }
           : obj
       )
     );
   }, [draggingId, zoom]);
 
-  const handleObjectDragEnd = useCallback(() => setDraggingId(null), []);
+  const handleObjectDragEnd = useCallback(() => {
+    addToHistory(objects, lines);
+    setDraggingId(null);
+  }, [objects, lines, addToHistory]);
 
   const handleResizeStart = useCallback((e: React.MouseEvent, id: string) => {
     e.stopPropagation();
@@ -477,27 +442,20 @@ export default function CanvasEditor({
     setResizingId(id);
     const obj = objects.find((o) => o.id === id);
     if (!obj || !("width" in obj)) return;
-    resizeStart.current = {
-      mouseX: e.clientX,
-      mouseY: e.clientY,
-      objWidth: obj.width,
-      objHeight: obj.height,
-    };
+    resizeStart.current = { mouseX: e.clientX, mouseY: e.clientY, objWidth: obj.width, objHeight: obj.height };
   }, [objects]);
 
   const handleResizeMove = useCallback((e: React.MouseEvent) => {
     if (!resizingId) return;
     const dx = e.clientX - resizeStart.current.mouseX;
     const dy = e.clientY - resizeStart.current.mouseY;
-    const worldDx = dx / zoom;
-    const worldDy = dy / zoom;
     setObjects((prev) =>
       prev.map((obj) => {
         if (obj.id === resizingId) {
           return {
             ...obj,
-            width: Math.max(50, resizeStart.current.objWidth + worldDx),
-            height: Math.max(50, resizeStart.current.objHeight + worldDy),
+            width: Math.max(50, resizeStart.current.objWidth + dx / zoom),
+            height: Math.max(50, resizeStart.current.objHeight + dy / zoom),
           };
         }
         return obj;
@@ -505,46 +463,29 @@ export default function CanvasEditor({
     );
   }, [resizingId, zoom]);
 
-  const handleEditText = useCallback((obj: CanvasObject, e?: React.MouseEvent) => {
+  const handleResizeEnd = useCallback(() => {
+    if (resizingId) {
+      addToHistory(objects, lines);
+    }
+    setResizingId(null);
+  }, [resizingId, objects, lines, addToHistory]);
+
+  const handleEditText = useCallback((obj: CanvasObject) => {
     if (obj.type !== "text") return;
-
     htmlRef.current = obj.text;
-    setTextInput({
-      visible: true,
-      x: obj.x,
-      y: obj.y,
-      value: obj.text,
-      editingId: obj.id,
-    });
-
-    const newSettings = {
-      fontSize: obj.fontSize || 24,
-      bold: obj.bold || false,
-      italic: obj.italic || false,
-      underline: obj.underline || false,
-    };
+    setTextInput({ visible: true, x: obj.x, y: obj.y, value: obj.text, editingId: obj.id });
+    const newSettings = { fontSize: obj.fontSize || 24, bold: obj.bold || false, italic: obj.italic || false, underline: obj.underline || false };
     setTextSettings(newSettings);
     setFontSizeInput(newSettings.fontSize.toString());
-
     setTimeout(() => {
       if (textareaRef.current) {
         textareaRef.current.focus();
-
-        if (e) {
-          const range = document.caretRangeFromPoint(e.clientX, e.clientY);
-          if (range) {
-            const sel = window.getSelection();
-            sel?.removeAllRanges();
-            sel?.addRange(range);
-          }
-        } else {
-          const range = document.createRange();
-          const sel = window.getSelection();
-          range.selectNodeContents(textareaRef.current);
-          range.collapse(false);
-          sel?.removeAllRanges();
-          sel?.addRange(range);
-        }
+        const range = document.createRange();
+        const sel = window.getSelection();
+        range.selectNodeContents(textareaRef.current);
+        range.collapse(false);
+        sel?.removeAllRanges();
+        sel?.addRange(range);
       }
     }, 0);
   }, []);
@@ -563,10 +504,8 @@ export default function CanvasEditor({
     const rect = viewport.getBoundingClientRect();
     const centerX = rect.width / 2;
     const centerY = rect.height / 2;
-
-    // Мировые координаты центра viewport
-    const wx = (centerX - pan.x - centerX * (1 - zoom)) / zoom;
-    const wy = (centerY - pan.y - centerY * (1 - zoom)) / zoom;
+    const wx = (centerX - pan.x) / zoom;
+    const wy = (centerY - pan.y) / zoom;
 
     const newObject: CanvasObject = {
       id: crypto.randomUUID(),
@@ -577,12 +516,15 @@ export default function CanvasEditor({
       height,
       url,
     };
-    setObjects((prev) => [...prev, newObject]);
-  }, [pan, zoom]);
+    setObjects((prev) => {
+      const next = [...prev, newObject];
+      addToHistory(next, lines);
+      return next;
+    });
+  }, [pan, zoom, lines, addToHistory]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const handleImageButtonClick = useCallback(() => fileInputRef.current?.click(), []);
-
   const handleFileChange = useCallback((e1: React.ChangeEvent<HTMLInputElement>) => {
     const file = e1.target.files?.[0];
     if (!file) return;
@@ -601,12 +543,8 @@ export default function CanvasEditor({
     htmlRef.current = e.currentTarget.innerHTML;
   }, []);
 
-  const handleSettingsChange = useCallback((
-    key: "bold" | "italic" | "underline" | "fontSize",
-    value: number | boolean
-  ) => {
+  const handleSettingsChange = useCallback((key: "bold" | "italic" | "underline" | "fontSize", value: number | boolean) => {
     setTextSettings((prev) => ({ ...prev, [key]: value }));
-
     if (key !== "fontSize") {
       setTimeout(() => {
         if (textareaRef.current) {
@@ -630,7 +568,6 @@ export default function CanvasEditor({
     } else {
       setFontSizeInput(textSettings.fontSize.toString());
     }
-
     setTimeout(() => {
       if (textareaRef.current) {
         textareaRef.current.focus();
@@ -663,74 +600,100 @@ export default function CanvasEditor({
     }
   }, [editTitleValue, title, canvasId]);
 
-  // ✅ Effects
+  // ✅ Автосохранение в БД с debounce 1 секунда (это синхронизация ВНЕШНЕЙ системы, что разрешено)
   useEffect(() => {
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current);
-    }
-    saveTimeoutRef.current = setTimeout(() => {
+    if (readOnly) return;
+    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+
+    saveTimeoutRef.current = setTimeout(async () => {
       try {
-        localStorage.setItem(
-          `canvas-data-${canvasId}`,
-          JSON.stringify({ objects, lines })
-        );
-      } catch (e) {
-        console.error("Ошибка сохранения данных:", e);
+        await saveCanvasData(canvasId, { objects, lines });
+      } catch (error) {
+        console.error("Ошибка сохранения в БД:", error);
       }
-    }, 500);
+    }, 1000);
 
     return () => {
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current);
+      if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+    };
+  }, [objects, lines, canvasId, readOnly]);
+
+  // ✅ Обработчики Undo/Redo
+  const handleUndo = useCallback(() => {
+    if (historyStep > 0) {
+      const newStep = historyStep - 1;
+      historyStepRef.current = newStep;
+      setHistoryStep(newStep);
+      setObjects(history[newStep].objects);
+      setLines(history[newStep].lines);
+    }
+  }, [history, historyStep]);
+
+  const handleRedo = useCallback(() => {
+    if (historyStep < history.length - 1) {
+      const newStep = historyStep + 1;
+      historyStepRef.current = newStep;
+      setHistoryStep(newStep);
+      setObjects(history[newStep].objects);
+      setLines(history[newStep].lines);
+    }
+  }, [history, historyStep]);
+
+  // ✅ Глобальные горячие клавиши
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      if (e.key === "z" && !e.shiftKey) {
+        e.preventDefault();
+        handleUndo();
+      } else if (e.key === "y" || (e.key === "z" && e.shiftKey)) {
+        e.preventDefault();
+        handleRedo();
       }
     };
-  }, [objects, lines, canvasId]);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [handleUndo, handleRedo]);
 
   useEffect(() => {
     const handleResize = () => {
       const canvas = canvasRef.current;
-      const viewport = viewportRef.current;
-      if (!canvas || !viewport) return;
-
+      if (!canvas) return;
       const dpr = window.devicePixelRatio || 1;
-      const width = viewport.clientWidth;
-      const height = viewport.clientHeight;
-
+      const width = 10000;
+      const height = 10000;
       canvas.width = width * dpr;
       canvas.height = height * dpr;
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
-    };
 
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.scale(dpr, dpr);
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+      }
+    };
     handleResize();
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  // ✅ redrawCanvas — ИСПРАВЛЕНО: убираем лишние ctx-трансформы pan/zoom
-  // Canvas находится внутри div с CSS transform, поэтому мировые координаты
-  // отображаются корректно через CSS. Нужен только DPR-масштаб.
   const redrawCanvas = useCallback(() => {
-    if (rafIdRef.current) {
-      cancelAnimationFrame(rafIdRef.current);
-    }
-
+    if (rafIdRef.current) cancelAnimationFrame(rafIdRef.current);
     rafIdRef.current = requestAnimationFrame(() => {
       const ctx = getCtx();
       const canvas = canvasRef.current;
       if (!ctx || !canvas) return;
-
       const dpr = window.devicePixelRatio || 1;
 
-      // Сбрасываем весь трансформ и ставим только DPR-масштаб
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.scale(dpr, dpr);
-
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
 
-      // Рисуем сохранённые линии в мировых координатах напрямую
       lines.forEach((line) => {
         if (!line || !line.points || line.points.length < 1) return;
         ctx.beginPath();
@@ -743,7 +706,6 @@ export default function CanvasEditor({
         ctx.stroke();
       });
 
-      // Рисуем текущую линию рисования
       if (currentLine.current && currentLine.current.points.length > 0) {
         ctx.beginPath();
         ctx.strokeStyle = currentLine.current.color;
@@ -754,7 +716,6 @@ export default function CanvasEditor({
         }
         ctx.stroke();
       }
-
       rafIdRef.current = null;
     });
   }, [lines, getCtx]);
@@ -765,9 +726,7 @@ export default function CanvasEditor({
 
   useEffect(() => {
     if (!textInput.visible || !textareaRef.current) return;
-
     textareaRef.current.innerHTML = htmlRef.current || textInput.value;
-
     if (!textInput.editingId) {
       const range = document.createRange();
       const sel = window.getSelection();
@@ -786,6 +745,10 @@ export default function CanvasEditor({
   const completedCounter = initialTasks.filter((t) => t.completed).length;
   const completedPercent = taskCounter === 0 ? 0 : (completedCounter / taskCounter) * 100;
 
+  // ✅ Безопасное чтение из state во время рендера (НЕ из ref)
+  const canUndo = historyStep > 0;
+  const canRedo = historyStep < history.length - 1;
+
   const renderedObjects = useMemo(() =>
     objects.map((obj) => {
       if (textInput.visible && textInput.editingId === obj.id) return null;
@@ -799,7 +762,7 @@ export default function CanvasEditor({
           onDragStart={(e) => handleObjectDragStart(e, obj.id)}
           onDragEnd={handleObjectDragEnd}
           onResizeStart={(e) => handleResizeStart(e, obj.id)}
-          onEditText={(e) => handleEditText(obj, e)}
+          onEditText={() => handleEditText(obj)}
         />
       );
     }),
@@ -810,15 +773,10 @@ export default function CanvasEditor({
       <div className="flex flex-1 relative overflow-hidden" ref={viewportRef}>
         <div
           className={`flex-1 relative overflow-hidden ${
-            activeTool === "text"
-              ? "cursor-text"
-              : isPanning
-              ? "cursor-grabbing"
-              : activeTool === "pen"
-              ? "cursor-crosshair"
-              : activeTool === "eraser"
-              ? "cursor-cell"
-              : "cursor-default"
+            activeTool === "text" ? "cursor-text" :
+            isPanning ? "cursor-grabbing" :
+            activeTool === "pen" ? "cursor-crosshair" :
+            activeTool === "eraser" ? "cursor-cell" : "cursor-default"
           }`}
           onMouseDown={(e) => {
             if (activeTool === "pen" || activeTool === "eraser") {
@@ -843,7 +801,7 @@ export default function CanvasEditor({
             } else {
               handlePanEnd();
               handleObjectDragEnd();
-              setResizingId(null);
+              handleResizeEnd();
             }
           }}
           onMouseLeave={() => {
@@ -852,21 +810,18 @@ export default function CanvasEditor({
             } else {
               handlePanEnd();
               handleObjectDragEnd();
-              setResizingId(null);
+              handleResizeEnd();
             }
           }}
           onClick={handleCanvasClick}
         >
           <div
-            className="absolute inset-0 bg-white"
+            className="absolute bg-white origin-top-left"
             style={{
+              width: 10000,
+              height: 10000,
               transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-              transformOrigin: "center",
-              transition: isPanning
-                ? "none"
-                : isZoomAnimating
-                ? "transform 200ms ease-out"
-                : "none",
+              transition: isPanning ? "none" : isZoomAnimating ? "transform 200ms ease-out" : "none",
               backgroundImage: "radial-gradient(circle, #d4d4d8 2px, transparent 1px)",
               backgroundSize: "32px 32px",
             }}
@@ -889,10 +844,7 @@ export default function CanvasEditor({
                   contentEditable
                   suppressContentEditableWarning
                   onInput={handleInput}
-                  onBlur={() => {
-                    if (ignoreBlurRef.current) return;
-                    handleSaveText();
-                  }}
+                  onBlur={() => { if (ignoreBlurRef.current) return; handleSaveText(); }}
                   onMouseDown={(e) => e.stopPropagation()}
                   onKeyDown={(e) => {
                     if (e.key === "Escape") {
@@ -954,12 +906,8 @@ export default function CanvasEditor({
                 </div>
               </div>
             ) : (
-              <div 
-                onClick={() => {
-                  if (readOnly) return;
-                  setEditTitleValue(title);
-                  setIsEditingTitle(true);
-                }}
+              <div
+                onClick={() => { if (readOnly) return; setEditTitleValue(title); setIsEditingTitle(true); }}
                 className={`bg-[#9FCEFF] rounded-[15px] px-4 py-2 text-center ${readOnly ? "" : "cursor-pointer hover:bg-[#7cb2eb] transition-colors"}`}
                 title={readOnly ? "Только просмотр" : "Нажмите, чтобы изменить название"}
               >
@@ -1001,13 +949,8 @@ export default function CanvasEditor({
 
         <div
           className="relative"
-          onMouseEnter={() => {
-            clearTimeout(window.brushTooltipTimer);
-            setShowBrushTooltip(true);
-          }}
-          onMouseLeave={() => {
-            window.brushTooltipTimer = setTimeout(() => setShowBrushTooltip(false), 200);
-          }}
+          onMouseEnter={() => { clearTimeout(window.brushTooltipTimer); setShowBrushTooltip(true); }}
+          onMouseLeave={() => { window.brushTooltipTimer = setTimeout(() => setShowBrushTooltip(false), 200); }}
         >
           <button
             onClick={() => setActiveTool("pen")}
@@ -1021,9 +964,7 @@ export default function CanvasEditor({
             <div
               className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 bg-white rounded-[10px] shadow-xl border border-gray-200 p-3 flex flex-col gap-3 w-[180px] z-40"
               onMouseEnter={() => clearTimeout(window.brushTooltipTimer)}
-              onMouseLeave={() => {
-                window.brushTooltipTimer = setTimeout(() => setShowBrushTooltip(false), 200);
-              }}
+              onMouseLeave={() => { window.brushTooltipTimer = setTimeout(() => setShowBrushTooltip(false), 200); }}
             >
               <div>
                 <span className="text-[12px] text-gray-600 mb-1 block">Цвет:</span>
@@ -1066,22 +1007,15 @@ export default function CanvasEditor({
 
         <div
           className="relative"
-          onMouseEnter={() => {
-            clearTimeout(window.textTooltipTimer);
-            setShowTextTooltip(true);
-          }}
-          onMouseLeave={() => {
-            window.textTooltipTimer = setTimeout(() => setShowTextTooltip(false), 200);
-          }}
+          onMouseEnter={() => { clearTimeout(window.textTooltipTimer); setShowTextTooltip(true); }}
+          onMouseLeave={() => { window.textTooltipTimer = setTimeout(() => setShowTextTooltip(false), 200); }}
         >
           <button
             onClick={() => {
               setActiveTool("text");
               if (selectedId) {
                 const obj = objects.find(o => o.id === selectedId);
-                if (obj && obj.type === "text") {
-                  handleEditText(obj);
-                }
+                if (obj && obj.type === "text") handleEditText(obj);
               }
             }}
             className={`p-2 rounded-md transition-colors ${activeTool === "text" ? "bg-white text-[#6B78E5]" : "hover:bg-white/20 text-white"}`}
@@ -1093,98 +1027,72 @@ export default function CanvasEditor({
           {showTextTooltip && (
             <div
               className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 bg-white rounded-[10px] shadow-xl border border-gray-200 p-3 flex flex-col gap-2 w-[180px] z-40"
-              onMouseEnter={() => {
-                clearTimeout(window.textTooltipTimer);
-                ignoreBlurRef.current = true; 
-              }}
-              onMouseLeave={() => {
-                window.textTooltipTimer = setTimeout(() => {
-                  setShowTextTooltip(false);
-                  ignoreBlurRef.current = false;
-                }, 200);
-              }}
-              onMouseDown={(e) => e.preventDefault()} 
+              onMouseEnter={() => { clearTimeout(window.textTooltipTimer); ignoreBlurRef.current = true; }}
+              onMouseLeave={() => { window.textTooltipTimer = setTimeout(() => { setShowTextTooltip(false); ignoreBlurRef.current = false; }, 200); }}
+              onMouseDown={(e) => e.preventDefault()}
             >
               <div className="flex items-center justify-between gap-1">
                 <span className="text-[12px] text-gray-600">Размер:</span>
                 <div className="flex items-center border rounded overflow-hidden">
-                  <button 
+                  <button
                     onClick={() => applyFontSize(Math.max(10, textSettings.fontSize - 2))}
                     className="px-2 py-1 bg-gray-50 hover:bg-gray-200 text-black text-xs font-bold transition-colors"
-                  >
-                    -
-                  </button>
+                  >-</button>
                   <input
                     type="text"
                     value={fontSizeInput}
-                    onChange={(e) => setFontSizeInput(e.target.value.replace(/\D/g, ''))} 
+                    onChange={(e) => setFontSizeInput(e.target.value.replace(/\D/g, ''))}
                     onBlur={() => applyFontSize(fontSizeInput)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") applyFontSize(fontSizeInput);
-                    }}
+                    onKeyDown={(e) => { if (e.key === "Enter") applyFontSize(fontSizeInput); }}
                     className="w-8 text-center text-black text-[13px] outline-none bg-transparent"
                   />
-                  <button 
+                  <button
                     onClick={() => applyFontSize(Math.min(150, textSettings.fontSize + 2))}
                     className="px-2 py-1 bg-gray-50 hover:bg-gray-200 text-black text-xs font-bold transition-colors"
-                  >
-                    +
-                  </button>
+                  >+</button>
                 </div>
               </div>
               <div className="flex gap-2 justify-center mt-1">
-                <button
-                  onMouseDown={(e) => e.preventDefault()} 
-                  onClick={() => handleSettingsChange("bold", !textSettings.bold)}
-                  className={`p-1 rounded ${textSettings.bold ? 'bg-main text-white' : 'bg-gray-100 text-black'}`}
-                >
-                  <Bold size={16} />
-                </button>
-                <button
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => handleSettingsChange("italic", !textSettings.italic)}
-                  className={`p-1 rounded ${textSettings.italic ? 'bg-main text-white' : 'bg-gray-100 text-black'}`}
-                >
-                  <Italic size={16} />
-                </button>
-                <button
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => handleSettingsChange("underline", !textSettings.underline)}
-                  className={`p-1 rounded ${textSettings.underline ? 'bg-main text-white' : 'bg-gray-100 text-black'}`}
-                >
-                  <Underline size={16} />
-                </button>
+                <button onMouseDown={(e) => e.preventDefault()} onClick={() => handleSettingsChange("bold", !textSettings.bold)} className={`p-1 rounded ${textSettings.bold ? 'bg-main text-white' : 'bg-gray-100 text-black'}`}><Bold size={16} /></button>
+                <button onMouseDown={(e) => e.preventDefault()} onClick={() => handleSettingsChange("italic", !textSettings.italic)} className={`p-1 rounded ${textSettings.italic ? 'bg-main text-white' : 'bg-gray-100 text-black'}`}><Italic size={16} /></button>
+                <button onMouseDown={(e) => e.preventDefault()} onClick={() => handleSettingsChange("underline", !textSettings.underline)} className={`p-1 rounded ${textSettings.underline ? 'bg-main text-white' : 'bg-gray-100 text-black'}`}><Underline size={16} /></button>
               </div>
             </div>
           )}
         </div>
 
-        <button 
-          className="p-2 hover:bg-white/20 rounded-md transition-colors text-white" 
-          title="Вставить изображение"
-          onClick={handleImageButtonClick}
-        >
+        <button className="p-2 hover:bg-white/20 rounded-md transition-colors text-white" title="Вставить изображение" onClick={handleImageButtonClick}>
           <ImageIcon size={20} />
         </button>
-        
-        <input 
-          type="file" 
-          accept="image/*" 
-          ref={fileInputRef} 
-          onChange={handleFileChange} 
-          style={{ display: "none" }} 
-        />
-        
-        <button className="p-2 hover:bg-white/20 rounded-md transition-colors text-white" title="Прямоугольник">
-          <Square size={20} />
-        </button>
-
-        <button className="p-2 hover:bg-white/20 rounded-md transition-colors text-white" title="Комментарии">
-          <MessageCircle size={20} />
-        </button>
+        <input type="file" accept="image/*" ref={fileInputRef} onChange={handleFileChange} style={{ display: "none" }} />
+        <button className="p-2 hover:bg-white/20 rounded-md transition-colors text-white" title="Прямоугольник"><Square size={20} /></button>
+        <button className="p-2 hover:bg-white/20 rounded-md transition-colors text-white" title="Комментарии"><MessageCircle size={20} /></button>
         </>}
 
         <div className="w-px h-6 bg-white/30"></div>
+
+        {/* ✅ Кнопки Undo/Redo */}
+        {!readOnly && (
+          <>
+            <button
+              onClick={handleUndo}
+              disabled={!canUndo}
+              className="p-2 rounded-md transition-colors text-white opacity-60 hover:opacity-100 disabled:opacity-20"
+              title="Отменить (Ctrl+Z)"
+            >
+              <Undo2 size={20} />
+            </button>
+            <button
+              onClick={handleRedo}
+              disabled={!canRedo}
+              className="p-2 rounded-md transition-colors text-white opacity-60 hover:opacity-100 disabled:opacity-20"
+              title="Повторить (Ctrl+Y)"
+            >
+              <Redo2 size={20} />
+            </button>
+            <div className="w-px h-6 bg-white/30"></div>
+          </>
+        )}
 
         <div className="flex items-center gap-2 text-white">
           <button type="button" onClick={zoomOut} disabled={percent >= MAX_PERCENT} aria-label="Уменьшить" className="opacity-60 hover:opacity-100 disabled:opacity-20 transition-opacity"><Minus size={18} /></button>
