@@ -186,22 +186,27 @@ export default function CanvasEditor({
     return false;
   }, []);
 
-  // ✅ 2. getCoords - зависит только от pan, zoom
+  // ✅ 2. getCoords — корректный обратный преобразование для CSS transform-origin:center
+  // CSS: screen = zoom*world + pan + center*(1-zoom)
+  // Inverse: world = (screen - pan - center*(1-zoom)) / zoom
   const getCoords = useCallback((e: React.MouseEvent<HTMLElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
-    
+
     const rect = canvas.getBoundingClientRect();
     const rawX = e.clientX - rect.left;
     const rawY = e.clientY - rect.top;
-    
-    const x = (rawX - rect.width / 2) / zoom + rect.width / 2 - pan.x / zoom;
-    const y = (rawY - rect.height / 2) / zoom + rect.height / 2 - pan.y / zoom;
-    
+
+    const w = rect.width;
+    const h = rect.height;
+
+    const x = (rawX - pan.x - (w / 2) * (1 - zoom)) / zoom;
+    const y = (rawY - pan.y - (h / 2) * (1 - zoom)) / zoom;
+
     return { x, y };
   }, [pan, zoom]);
 
-  // ✅ 3. eraseAtPoint - зависит от getCoords, isPointNearLine, zoom
+  // ✅ 3. eraseAtPoint — зависит от getCoords, isPointNearLine, zoom
   const eraseAtPoint = useCallback((e: React.MouseEvent<HTMLElement>) => {
     const { x, y } = getCoords(e);
     setLines((prevLines) =>
@@ -212,7 +217,7 @@ export default function CanvasEditor({
     );
   }, [getCoords, isPointNearLine, zoom]);
 
-  // ✅ 4. startDrawing - зависит от eraseAtPoint, getCoords, getCtx
+  // ✅ 4. startDrawing — зависит от eraseAtPoint, getCoords, getCtx
   const startDrawing = useCallback((e: React.MouseEvent<HTMLElement>) => {
     if (activeToolRef.current === "eraser") {
       eraseAtPoint(e);
@@ -222,10 +227,10 @@ export default function CanvasEditor({
     if (activeToolRef.current !== "pen") return;
     e.stopPropagation();
     setIsZoomAnimating(false);
-    
+
     const ctx = getCtx();
     if (!ctx) return;
-    
+
     const { x, y } = getCoords(e);
     currentLine.current = {
       points: [{ x, y }],
@@ -236,7 +241,7 @@ export default function CanvasEditor({
     isDrawingRef.current = true;
   }, [eraseAtPoint, getCoords, getCtx, brushColor, brushSize]);
 
-  // ✅ 5. draw - incremental rendering
+  // ✅ 5. draw — инкрементальный рендеринг напрямую в мировых координатах
   const draw = useCallback((e: React.MouseEvent<HTMLElement>) => {
     if (activeToolRef.current === "eraser") {
       if (isDrawingRef.current) eraseAtPoint(e);
@@ -257,12 +262,22 @@ export default function CanvasEditor({
       const prevPoint = lastDrawnPoint.current ?? points[points.length - 2];
       const currentPoint = points[points.length - 1];
 
+      // Сохраняем текущий трансформ, рисуем в мировых координатах
+      // Canvas находится внутри div с CSS-трансформом, поэтому мировые координаты
+      // автоматически отображаются правильно через CSS transform родителя.
+      // Нужно только учесть DPR масштабирование.
+      const dpr = window.devicePixelRatio || 1;
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.beginPath();
       ctx.strokeStyle = currentLine.current.color;
       ctx.lineWidth = currentLine.current.size;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
       ctx.moveTo(prevPoint.x, prevPoint.y);
       ctx.lineTo(currentPoint.x, currentPoint.y);
       ctx.stroke();
+      ctx.restore();
 
       lastDrawnPoint.current = currentPoint;
     }
@@ -279,12 +294,12 @@ export default function CanvasEditor({
     isDrawingRef.current = false;
   }, []);
 
-  // ✅ 7. handleSaveText - зависит от textInput, textSettings
+  // ✅ 7. handleSaveText — зависит от textInput, textSettings
   const handleSaveText = useCallback(() => {
     if (!textInput.visible) return;
 
     const rawHtml = textareaRef.current?.innerHTML || htmlRef.current;
-    
+
     const normalizedHtml = rawHtml
       .replace(/<div[^>]*>/gi, "<br>")
       .replace(/<\/div>/gi, "")
@@ -294,14 +309,14 @@ export default function CanvasEditor({
     const htmlContent = DOMPurify.sanitize(normalizedHtml, SANITIZE_CONFIG);
 
     const strippedContent = htmlContent.replace(/<[^>]*>/g, "").trim();
-    
+
     if (strippedContent) {
       if (textInput.editingId) {
         setObjects((prev) =>
           prev.map((o) =>
             o.id === textInput.editingId && o.type === "text"
-              ? { 
-                  ...o, 
+              ? {
+                  ...o,
                   text: htmlContent,
                   fontSize: textSettings.fontSize,
                   bold: textSettings.bold,
@@ -335,7 +350,7 @@ export default function CanvasEditor({
     activeToolRef.current = "hand";
   }, [textInput, textSettings]);
 
-  // ✅ 8. handleCanvasClick - зависит от handleSaveText
+  // ✅ 8. handleCanvasClick — зависит от handleSaveText
   const handleCanvasClick = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     if (activeToolRef.current === "pen" || activeToolRef.current === "eraser") return;
 
@@ -347,15 +362,15 @@ export default function CanvasEditor({
     if (activeToolRef.current === "text") {
       const rect = viewportRef.current?.getBoundingClientRect();
       if (!rect) return;
-      const x = (e.clientX - rect.left - pan.x) / zoom;
-      const y = (e.clientY - rect.top - pan.y) / zoom;
+      const x = (e.clientX - rect.left - pan.x - (rect.width / 2) * (1 - zoom)) / zoom;
+      const y = (e.clientY - rect.top - pan.y - (rect.height / 2) * (1 - zoom)) / zoom;
 
       htmlRef.current = "";
       setTextInput({ visible: true, x, y, value: "" });
     }
   }, [handleSaveText, pan, zoom, textInput.visible]);
 
-  // ✅ 9. applyZoom
+  // ✅ 9. applyZoom — ИСПРАВЛЕНО: корректная центровка на середину viewport при transform-origin:center
   const applyZoom = useCallback((newPercent: number) => {
     const viewport = viewportRef.current;
     if (!viewport) return;
@@ -364,26 +379,33 @@ export default function CanvasEditor({
     const centerY = rect.height / 2;
 
     const newZoom = 100 / newPercent;
-    const factor = newZoom / zoom;
-    const newPanX = pan.x - (centerX - pan.x) * (factor - 1);
-    const newPanY = pan.y - (centerY - pan.y) * (factor - 1);
+
+    // Мировая точка под центром экрана должна остаться там же после зума
+    // screen_center = z_old * wx + pan_old + c*(1-z_old)  →  wx = (c - pan_old - c*(1-z_old)) / z_old
+    const wx = (centerX - pan.x - centerX * (1 - zoom)) / zoom;
+    const wy = (centerY - pan.y - centerY * (1 - zoom)) / zoom;
+
+    // Новый pan так, чтобы та же мировая точка осталась в центре:
+    // c = z_new * wx + pan_new + c*(1-z_new)  →  pan_new = c - z_new*wx - c*(1-z_new)
+    const newPanX = centerX - newZoom * wx - centerX * (1 - newZoom);
+    const newPanY = centerY - newZoom * wy - centerY * (1 - newZoom);
 
     setPan({ x: newPanX, y: newPanY });
     setPercent(newPercent);
   }, [pan, zoom]);
 
-  // ✅ 10. animate - без зависимостей
+  // ✅ 10. animate — без зависимостей
   const animate = useCallback((fn: () => void) => {
     setIsZoomAnimating(true);
     fn();
     window.setTimeout(() => setIsZoomAnimating(false), 220);
   }, []);
 
-  // ✅ 11. zoomIn/zoomOut - зависят от animate, applyZoom
+  // ✅ 11. zoomIn/zoomOut — зависят от animate, applyZoom
   const zoomIn = useCallback(() =>
     animate(() => applyZoom(Math.max(MIN_PERCENT, percent - PERCENT_STEP))),
   [animate, applyZoom, percent]);
-  
+
   const zoomOut = useCallback(() =>
     animate(() => applyZoom(Math.min(MAX_PERCENT, percent + PERCENT_STEP))),
   [animate, applyZoom, percent]);
@@ -391,7 +413,7 @@ export default function CanvasEditor({
   // ✅ Остальные обработчики
   const handlePanStart = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     if ((activeToolRef.current === "pen" || activeToolRef.current === "eraser") && e.button === 0) return;
-    
+
     setSelectedId(null);
     const isLeftHand = e.button === 0 && activeToolRef.current === "hand";
     const isMiddle = e.button === 1;
@@ -494,7 +516,7 @@ export default function CanvasEditor({
       value: obj.text,
       editingId: obj.id,
     });
-    
+
     const newSettings = {
       fontSize: obj.fontSize || 24,
       bold: obj.bold || false,
@@ -542,11 +564,15 @@ export default function CanvasEditor({
     const centerX = rect.width / 2;
     const centerY = rect.height / 2;
 
+    // Мировые координаты центра viewport
+    const wx = (centerX - pan.x - centerX * (1 - zoom)) / zoom;
+    const wy = (centerY - pan.y - centerY * (1 - zoom)) / zoom;
+
     const newObject: CanvasObject = {
       id: crypto.randomUUID(),
       type: "image",
-      x: (centerX - pan.x) / zoom - width / 2,
-      y: (centerY - pan.y) / zoom - height / 2,
+      x: wx - width / 2,
+      y: wy - height / 2,
       width,
       height,
       url,
@@ -580,7 +606,7 @@ export default function CanvasEditor({
     value: number | boolean
   ) => {
     setTextSettings((prev) => ({ ...prev, [key]: value }));
-    
+
     if (key !== "fontSize") {
       setTimeout(() => {
         if (textareaRef.current) {
@@ -604,7 +630,7 @@ export default function CanvasEditor({
     } else {
       setFontSizeInput(textSettings.fontSize.toString());
     }
-    
+
     setTimeout(() => {
       if (textareaRef.current) {
         textareaRef.current.focus();
@@ -652,7 +678,7 @@ export default function CanvasEditor({
         console.error("Ошибка сохранения данных:", e);
       }
     }, 500);
-    
+
     return () => {
       if (saveTimeoutRef.current) {
         clearTimeout(saveTimeoutRef.current);
@@ -665,29 +691,25 @@ export default function CanvasEditor({
       const canvas = canvasRef.current;
       const viewport = viewportRef.current;
       if (!canvas || !viewport) return;
-      
+
       const dpr = window.devicePixelRatio || 1;
       const width = viewport.clientWidth;
       const height = viewport.clientHeight;
-      
+
       canvas.width = width * dpr;
       canvas.height = height * dpr;
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
-      
-      const ctx = getCtx();
-      if (ctx) {
-        ctx.scale(dpr, dpr);
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-      }
     };
 
     handleResize();
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
-  }, [getCtx]);
+  }, []);
 
+  // ✅ redrawCanvas — ИСПРАВЛЕНО: убираем лишние ctx-трансформы pan/zoom
+  // Canvas находится внутри div с CSS transform, поэтому мировые координаты
+  // отображаются корректно через CSS. Нужен только DPR-масштаб.
   const redrawCanvas = useCallback(() => {
     if (rafIdRef.current) {
       cancelAnimationFrame(rafIdRef.current);
@@ -699,29 +721,29 @@ export default function CanvasEditor({
       if (!ctx || !canvas) return;
 
       const dpr = window.devicePixelRatio || 1;
-      const displayWidth = canvas.width / dpr;
-      const displayHeight = canvas.height / dpr;
 
+      // Сбрасываем весь трансформ и ставим только DPR-масштаб
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      
-      ctx.save();
       ctx.scale(dpr, dpr);
-      ctx.translate(displayWidth / 2, displayHeight / 2);
-      ctx.scale(zoom, zoom);
-      ctx.translate(-displayWidth / 2 + pan.x, -displayHeight / 2 + pan.y);
 
-      ctx.beginPath();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      // Рисуем сохранённые линии в мировых координатах напрямую
       lines.forEach((line) => {
         if (!line || !line.points || line.points.length < 1) return;
+        ctx.beginPath();
         ctx.strokeStyle = line.color;
         ctx.lineWidth = line.size;
         ctx.moveTo(line.points[0].x, line.points[0].y);
         for (let i = 1; i < line.points.length; i++) {
           ctx.lineTo(line.points[i].x, line.points[i].y);
         }
+        ctx.stroke();
       });
-      ctx.stroke();
 
+      // Рисуем текущую линию рисования
       if (currentLine.current && currentLine.current.points.length > 0) {
         ctx.beginPath();
         ctx.strokeStyle = currentLine.current.color;
@@ -733,10 +755,9 @@ export default function CanvasEditor({
         ctx.stroke();
       }
 
-      ctx.restore();
       rafIdRef.current = null;
     });
-  }, [lines, pan, zoom, getCtx]);
+  }, [lines, getCtx]);
 
   useEffect(() => {
     redrawCanvas();
@@ -765,7 +786,7 @@ export default function CanvasEditor({
   const completedCounter = initialTasks.filter((t) => t.completed).length;
   const completedPercent = taskCounter === 0 ? 0 : (completedCounter / taskCounter) * 100;
 
-  const renderedObjects = useMemo(() => 
+  const renderedObjects = useMemo(() =>
     objects.map((obj) => {
       if (textInput.visible && textInput.editingId === obj.id) return null;
       return (
