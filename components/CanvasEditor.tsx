@@ -183,6 +183,7 @@ export default function CanvasEditor({
   const ignoreBlurRef = useRef(false);
 
   const currentLine = useRef<Line | null>(null);
+  const lastDrawnPoint = useRef<{ x: number; y: number } | null>(null);
 
   // Сохранение в localStorage
   useEffect(() => {
@@ -601,20 +602,44 @@ export default function CanvasEditor({
       color: brushColor,
       size: brushSize,
     };
+    lastDrawnPoint.current = { x, y };
     setIsDrawing(true);
   };
 
   const draw = (e: React.MouseEvent<HTMLElement>) => {
-    if (activeTool === "eraser") {
-      if (isDrawing) eraseAtPoint(e);
-      return;
-    }
-    if (activeTool !== "pen" || !isDrawing || !currentLine.current) return;
-    e.stopPropagation();
-    const { x, y } = getCoords(e);
-    currentLine.current.points.push({ x, y });
-    redrawCanvas();
-  };
+  if (activeTool === "eraser") {
+    if (isDrawing) eraseAtPoint(e);
+    return;
+  }
+  if (activeTool !== "pen" || !isDrawing || !currentLine.current) return;
+  e.stopPropagation();
+
+  const { x, y } = getCoords(e);
+  currentLine.current.points.push({ x, y });
+
+  // ✅ Incremental rendering: рисуем только последний сегмент
+  const ctx = getCtx();
+  if (!ctx) return;
+
+  const points = currentLine.current.points;
+  if (points.length >= 2) {
+    const prevPoint = lastDrawnPoint.current ?? points[points.length - 2];
+    const currentPoint = points[points.length - 1];
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.strokeStyle = currentLine.current.color;
+    ctx.lineWidth = currentLine.current.size;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.moveTo(prevPoint.x, prevPoint.y);
+    ctx.lineTo(currentPoint.x, currentPoint.y);
+    ctx.stroke();
+    ctx.restore();
+
+    lastDrawnPoint.current = currentPoint;
+  }
+};
 
   const stopDrawing = () => {
     if (currentLine.current && currentLine.current.points.length > 1) {
@@ -622,6 +647,7 @@ export default function CanvasEditor({
       setLines((prev) => [...prev, lineToSave]);
     }
     currentLine.current = null;
+    lastDrawnPoint.current = null;
     setIsDrawing(false);
   };
 
