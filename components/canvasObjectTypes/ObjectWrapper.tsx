@@ -1,146 +1,73 @@
-import { useState } from "react";
+import { memo } from "react";
 import type { CanvasObject } from "./types";
-import TestCircleObject from "./TestCircleObject";
-import TestRectangleObject from "./TestRectangleObject";
 import ImageObject from "./ImageObject";
 import TextObject from "./TextObject";
 
-type Props = {
-  obj: CanvasObject;
-  isSelected: boolean;
-  onSelect: () => void;
-  onDelete: () => void;
-  onDragStart: (e: React.MouseEvent) => void;
-  onDragEnd: () => void;
-  onResizeStart: (e: React.MouseEvent) => void;
-  onEditText?: (e?: React.MouseEvent) => void;
+export type ObjectActions = {
+  start: (e: React.MouseEvent, id: string, mode: "move" | "resize" | "rotate") => void;
+  remove: (id: string) => void;
+  edit: (id: string, e?: React.MouseEvent) => void;
 };
 
-function renderContent(
-  obj: CanvasObject,
-  onEditText?: (e?: React.MouseEvent) => void
-) {
-  switch (obj.type) {
-    case "testCircle":
-      return <TestCircleObject obj={obj} />;
-    case "testRectangle":
-      return <TestRectangleObject obj={obj} />;
-    case "image":
-      return <ImageObject obj={obj} />;
-    case "text":
-      return (
-        <div
-          onDoubleClick={onEditText}
-          style={{ cursor: "pointer", userSelect: "none" }}
-        >
-          <TextObject obj={obj} />
-        </div>
-      );
-    default: {
-      const _: never = obj;
-      return _;
-    }
-  }
+function Content({ obj }: { obj: CanvasObject }) {
+  if (obj.type === "image") return <ImageObject obj={obj} />;
+  if (obj.type === "text") return <TextObject obj={obj} />;
+  const fill = obj.color ?? "#6B78E5";
+  return (
+    <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" fill={fill}>
+      {obj.type === "testCircle" ? <ellipse cx="50" cy="50" rx="50" ry="50" />
+        : obj.type === "testTriangle" ? <polygon points="50,0 100,100 0,100" />
+        : <rect width="100" height="100" />}
+    </svg>
+  );
 }
 
-export default function ObjectWrapper({
-  obj,
-  isSelected,
-  onSelect,
-  onDelete,
-  onDragStart,
-  onDragEnd,
-  onResizeStart,
-  onEditText,
-}: Props) {
-  const [isDragging, setIsDragging] = useState(false);
+const handle = "absolute flex h-6 w-6 items-center justify-center rounded-full bg-[#6B78E5] text-sm text-white";
+
+function ObjectWrapper({ obj, isSelected, actions }: {
+  obj: CanvasObject;
+  isSelected: boolean;
+  actions: ObjectActions;
+}) {
   const isText = obj.type === "text";
+  const begin = (mode: "move" | "resize" | "rotate") => (e: React.MouseEvent) => {
+    if (e.button !== 0) return; // средняя кнопка двигает доску
+    e.stopPropagation();
+    actions.start(e, obj.id, mode);
+  };
 
   return (
     <div
+      onMouseDown={begin("move")}
+      onDoubleClick={isText ? (e) => actions.edit(obj.id, e) : undefined}
       style={{
         position: "absolute",
         left: obj.x,
         top: obj.y,
         width: isText ? "max-content" : obj.width,
         height: isText ? "max-content" : obj.height,
-        cursor: isDragging ? "grabbing" : "grab",
-      }}
-      onMouseDown={(e) => {
-        e.stopPropagation();
-        onSelect();
-        onDragStart(e);
-        setIsDragging(true);
-      }}
-      onMouseUp={() => {
-        onDragEnd();
-        setIsDragging(false);
+        transform: `rotate(${obj.rotation ?? 0}deg)`,
+        cursor: "grab",
+        userSelect: "none",
       }}
     >
-      {renderContent(obj, onEditText)}
-
+      <Content obj={obj} />
       {isSelected && (
         <>
-          <div
-            style={{
-              position: "absolute",
-              inset: -4,
-              border: "2px dashed #6B78E5",
-              pointerEvents: "none",
-            }}
-          />
-          <button
+          <div className="pointer-events-none absolute -inset-1 border-2 border-dashed border-[#6B78E5]" />
+          <button aria-label="Удалить" className={`${handle} -right-4 -top-4`}
             onMouseDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation();
-              onDelete();
-            }}
-            aria-label="Удалить"
-            style={{
-              position: "absolute",
-              top: -15,
-              right: -15,
-              width: 24,
-              height: 24,
-              borderRadius: "50%",
-              background: "#6B78E5",
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: 14,
-              lineHeight: 1,
-              color: "white",
-            }}
-          >
-            ✕
-          </button>
-
-          <button
-            onMouseDown={(e) => {
-              e.stopPropagation();
-              onResizeStart(e);
-            }}
-            style={{
-              position: "absolute",
-              right: -15,
-              bottom: -15,
-              width: 24,
-              height: 24,
-              borderRadius: "50%",
-              background: "#6B78E5",
-              cursor: "nwse-resize",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: 14,
-              lineHeight: 1,
-            }}
-          >
-            ⤡
-          </button>
+            onClick={(e) => { e.stopPropagation(); actions.remove(obj.id); }}>✕</button>
+          <button aria-label="Повернуть" className={`${handle} -left-4 -top-4 cursor-grab`}
+            onMouseDown={begin("rotate")}>↻</button>
+          {!isText && (
+            <button aria-label="Изменить размер" className={`${handle} -bottom-4 -right-4 cursor-nwse-resize`}
+              onMouseDown={begin("resize")}>⤡</button>
+          )}
         </>
       )}
     </div>
   );
 }
+
+export default memo(ObjectWrapper);

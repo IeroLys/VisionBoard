@@ -4,17 +4,13 @@ export type BaseObject = {
   y: number;
   width: number;
   height: number;
+  color?: string;
+  rotation?: number;
 };
 
-export type TestRectangleObject = BaseObject & {
-  type: "testRectangle";
-};
+export type ShapeType = "testRectangle" | "testCircle" | "testTriangle";
+export type ShapeObjectType = BaseObject & { type: ShapeType };
 
-export type TestCircleObject = BaseObject & {
-  type: "testCircle";
-};
-
-// Новый тип для текста
 export type TextObjectType = {
   id: string;
   type: "text";
@@ -25,11 +21,9 @@ export type TextObjectType = {
   bold: boolean;
   italic: boolean;
   underline: boolean;
+  rotation?: number;
 };
 
-export type ImageObject = BaseObject & {
-  type: "image";
-  url: string;
-};
+export type ImageObject = BaseObject & { type: "image"; url: string };
 
-export type CanvasObject = TestRectangleObject | TestCircleObject | TextObjectType | ImageObject;
+export type CanvasObject = ShapeObjectType | TextObjectType | ImageObject;
