@@ -36,6 +36,12 @@ type Line = {
   size: number;
 };
 
+type HistoryState = {
+  past: { objects: CanvasObject[]; lines: Line[] }[];
+  current: { objects: CanvasObject[]; lines: Line[] };
+  future: { objects: CanvasObject[]; lines: Line[] }[];
+};
+
 const defaultObjects: CanvasObject[] = [
   { id: "circle-1", type: "testCircle", x: 200, y: 200, width: 120, height: 120 },
   { id: "rect-1", type: "testRectangle", x: 400, y: 300, width: 150, height: 100 },
@@ -62,6 +68,7 @@ export default function CanvasEditor({
 }) {
   const [isTodoOpen, setIsTodoOpen] = useState(true);
   const isDrawingRef = useRef(false);
+  const isErasingRef = useRef(false);
   const activeToolRef = useRef<"hand" | "pen" | "text" | "eraser">("hand");
 
   const [title, setTitle] = useState(initialTitle);
@@ -75,24 +82,18 @@ export default function CanvasEditor({
 
   const getCtx = useCallback(() => canvasRef.current?.getContext("2d") ?? null, []);
 
-  // ✅ 1. Безопасная инициализация без useEffect
-  const initialObjs = useMemo(
-    () => (initialObjects.length > 0 ? initialObjects : defaultObjects),
-    [initialObjects]
-  );
-
-  const [objects, setObjects] = useState<CanvasObject[]>(initialObjs);
+  // ✅ 1. Оптимизированное состояние с разделением interim-обновлений и коммитов в историю
+  const [objects, setObjects] = useState<CanvasObject[]>(initialObjects.length > 0 ? initialObjects : defaultObjects);
   const [lines, setLines] = useState<Line[]>(initialLines);
-
-  // ✅ Инициализируем историю сразу начальными данными
-  const [history, setHistory] = useState<{ objects: CanvasObject[]; lines: Line[] }[]>([
-    { objects: initialObjs, lines: initialLines },
-  ]);
-  const [historyStep, setHistoryStep] = useState(0);
   
-  // Ref используется ТОЛЬКО внутри колбэков для избежания stale closure. 
-  // Чтение ref.current внутри функции (не во время рендера) НЕ вызывает ошибок линтера.
-  const historyStepRef = useRef(0);
+  const [history, setHistory] = useState<HistoryState>({
+    past: [],
+    current: { 
+      objects: initialObjects.length > 0 ? initialObjects : defaultObjects, 
+      lines: initialLines 
+    },
+    future: [],
+  });
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -150,21 +151,64 @@ export default function CanvasEditor({
   const lastDrawnPoint = useRef<{ x: number; y: number } | null>(null);
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // ✅ 2. Функция явного добавления в историю (вызывается только при завершении действия)
-  const addToHistory = useCallback((newObjects: CanvasObject[], newLines: Line[]) => {
-    setHistory((prevHistory) => {
-      const currentStep = historyStepRef.current;
-      const newHistory = prevHistory.slice(0, currentStep + 1);
-      newHistory.push({ objects: newObjects, lines: newLines });
+  // ✅ 2. Безопасные функции истории (без индексной арифметики, исключающей undefined)
+  const commitToHistory = useCallback((newObjects: CanvasObject[], newLines: Line[]) => {
+    setHistory((prev) => {
+      const newPast = [...prev.past, prev.current];
+      if (newPast.length > 50) newPast.shift(); // Ограничиваем глубину истории
+      
+      // Синхронизируем основные стейты
+      setObjects(newObjects);
+      setLines(newLines);
 
-      if (newHistory.length > 30) {
-        newHistory.shift();
-      } else {
-        historyStepRef.current += 1;
-      }
+      return {
+        past: newPast,
+        current: { objects: newObjects, lines: newLines },
+        future: [],
+      };
+    });
+  }, []);
 
-      setHistoryStep(historyStepRef.current);
-      return newHistory;
+  const updateInterim = useCallback((newObjects: CanvasObject[], newLines: Line[]) => {
+    setObjects(newObjects);
+    setLines(newLines);
+    setHistory((prev) => ({
+      ...prev,
+      current: { objects: newObjects, lines: newLines },
+    }));
+  }, []);
+
+  const handleUndo = useCallback(() => {
+    setHistory((prev) => {
+      if (prev.past.length === 0) return prev;
+      const previous = prev.past[prev.past.length - 1];
+      const newPast = prev.past.slice(0, -1);
+      
+      setObjects(previous.objects);
+      setLines(previous.lines);
+
+      return {
+        past: newPast,
+        current: previous,
+        future: [prev.current, ...prev.future],
+      };
+    });
+  }, []);
+
+  const handleRedo = useCallback(() => {
+    setHistory((prev) => {
+      if (prev.future.length === 0) return prev;
+      const next = prev.future[0];
+      const newFuture = prev.future.slice(1);
+      
+      setObjects(next.objects);
+      setLines(next.lines);
+
+      return {
+        past: [...prev.past, prev.current],
+        current: next,
+        future: newFuture,
+      };
     });
   }, []);
 
@@ -208,15 +252,16 @@ export default function CanvasEditor({
         if (!line || !line.points) return false;
         return !isPointNearLine(x, y, line, 15 / zoom);
       });
-      if (newLines.length !== prevLines.length) {
-        addToHistory(objects, newLines);
-      }
+      
+      // Обновляем interim-состояние, но НЕ коммитим в историю пока не закончим стирание
+      setHistory(prev => ({ ...prev, current: { ...prev.current, lines: newLines } }));
       return newLines;
     });
-  }, [getCoords, isPointNearLine, zoom, objects, addToHistory]);
+  }, [getCoords, isPointNearLine, zoom]);
 
   const startDrawing = useCallback((e: React.MouseEvent<HTMLElement>) => {
     if (activeToolRef.current === "eraser") {
+      isErasingRef.current = true;
       eraseAtPoint(e);
       return;
     }
@@ -236,7 +281,7 @@ export default function CanvasEditor({
 
   const draw = useCallback((e: React.MouseEvent<HTMLElement>) => {
     if (activeToolRef.current === "eraser") {
-      if (isDrawingRef.current) eraseAtPoint(e);
+      if (isErasingRef.current) eraseAtPoint(e);
       return;
     }
     if (activeToolRef.current !== "pen" || !isDrawingRef.current || !currentLine.current) return;
@@ -271,18 +316,24 @@ export default function CanvasEditor({
   }, [eraseAtPoint, getCoords, getCtx]);
 
   const stopDrawing = useCallback(() => {
-    if (currentLine.current && currentLine.current.points.length > 1) {
-      const lineToSave = { ...currentLine.current };
-      setLines((prev) => {
-        const newLines = [...prev, lineToSave];
-        addToHistory(objects, newLines);
-        return newLines;
-      });
+    if (activeToolRef.current === "eraser" && isErasingRef.current) {
+      isErasingRef.current = false;
+      // Коммитим в историю только один раз после завершения стирания
+      commitToHistory(objects, lines);
+      return;
     }
+
+    if (activeToolRef.current === "pen" && currentLine.current && currentLine.current.points.length > 1) {
+      const lineToSave = { ...currentLine.current };
+      const newLines = [...lines, lineToSave];
+      setLines(newLines);
+      commitToHistory(objects, newLines);
+    }
+    
     currentLine.current = null;
     lastDrawnPoint.current = null;
     isDrawingRef.current = false;
-  }, [objects, addToHistory]);
+  }, [objects, lines, commitToHistory]);
 
   const handleSaveText = useCallback(() => {
     if (!textInput.visible) return;
@@ -297,45 +348,37 @@ export default function CanvasEditor({
 
     if (strippedContent) {
       if (textInput.editingId) {
-        setObjects((prev) => {
-          const next = prev.map((o) =>
-            o.id === textInput.editingId && o.type === "text"
-              ? { ...o, text: htmlContent, fontSize: textSettings.fontSize, bold: textSettings.bold, italic: textSettings.italic, underline: textSettings.underline }
-              : o
-          );
-          addToHistory(next, lines);
-          return next;
-        });
+        const next = objects.map((o) =>
+          o.id === textInput.editingId && o.type === "text"
+            ? { ...o, text: htmlContent, fontSize: textSettings.fontSize, bold: textSettings.bold, italic: textSettings.italic, underline: textSettings.underline }
+            : o
+        );
+        commitToHistory(next, lines);
       } else {
-        setObjects((prev) => {
-          const newObj: CanvasObject = {
-            id: `text-${Date.now()}`,
-            type: "text",
-            x: textInput.x,
-            y: textInput.y,
-            text: htmlContent,
-            fontSize: textSettings.fontSize,
-            bold: textSettings.bold,
-            italic: textSettings.italic,
-            underline: textSettings.underline,
-          };
-          const next = [...prev, newObj];
-          addToHistory(next, lines);
-          return next;
-        });
+        const newObj: CanvasObject = {
+          id: `text-${Date.now()}`,
+          type: "text",
+          x: textInput.x,
+          y: textInput.y,
+          text: htmlContent,
+          fontSize: textSettings.fontSize,
+          bold: textSettings.bold,
+          italic: textSettings.italic,
+          underline: textSettings.underline,
+        };
+        const next = [...objects, newObj];
+        commitToHistory(next, lines);
       }
     } else if (textInput.editingId) {
-      setObjects((prev) => {
-        const next = prev.filter((o) => o.id !== textInput.editingId);
-        addToHistory(next, lines);
-        return next;
-      });
+      const next = objects.filter((o) => o.id !== textInput.editingId);
+      commitToHistory(next, lines);
     }
+    
     htmlRef.current = "";
     setTextInput({ visible: false, x: 0, y: 0, value: "", editingId: undefined });
     setActiveTool("hand");
     activeToolRef.current = "hand";
-  }, [textInput, textSettings, lines, addToHistory]);
+  }, [textInput, textSettings, objects, lines, commitToHistory]);
 
   const handleCanvasClick = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     if (activeToolRef.current === "pen" || activeToolRef.current === "eraser") return;
@@ -402,13 +445,10 @@ export default function CanvasEditor({
   const handlePanEnd = useCallback(() => setIsPanning(false), []);
 
   const handleDeleteObject = useCallback((id: string) => {
-    setObjects((prev) => {
-      const next = prev.filter((o) => o.id !== id);
-      addToHistory(next, lines);
-      return next;
-    });
+    const next = objects.filter((o) => o.id !== id);
+    commitToHistory(next, lines);
     setSelectedId(null);
-  }, [lines, addToHistory]);
+  }, [objects, lines, commitToHistory]);
 
   const handleObjectDragStart = useCallback((e: React.MouseEvent, id: string) => {
     setSelectedId(id);
@@ -422,19 +462,20 @@ export default function CanvasEditor({
     if (!draggingId) return;
     const dx = e.clientX - dragStart.current.x;
     const dy = e.clientY - dragStart.current.y;
-    setObjects((prev) =>
-      prev.map((obj) =>
-        obj.id === draggingId
-          ? { ...obj, x: dragStart.current.objX + dx / zoom, y: dragStart.current.objY + dy / zoom }
-          : obj
-      )
+    const newObjects = objects.map((obj) =>
+      obj.id === draggingId
+        ? { ...obj, x: dragStart.current.objX + dx / zoom, y: dragStart.current.objY + dy / zoom }
+        : obj
     );
-  }, [draggingId, zoom]);
+    updateInterim(newObjects, lines);
+  }, [draggingId, zoom, objects, lines, updateInterim]);
 
   const handleObjectDragEnd = useCallback(() => {
-    addToHistory(objects, lines);
+    if (draggingId) {
+      commitToHistory(objects, lines);
+    }
     setDraggingId(null);
-  }, [objects, lines, addToHistory]);
+  }, [objects, lines, commitToHistory]);
 
   const handleResizeStart = useCallback((e: React.MouseEvent, id: string) => {
     e.stopPropagation();
@@ -449,26 +490,25 @@ export default function CanvasEditor({
     if (!resizingId) return;
     const dx = e.clientX - resizeStart.current.mouseX;
     const dy = e.clientY - resizeStart.current.mouseY;
-    setObjects((prev) =>
-      prev.map((obj) => {
-        if (obj.id === resizingId) {
-          return {
-            ...obj,
-            width: Math.max(50, resizeStart.current.objWidth + dx / zoom),
-            height: Math.max(50, resizeStart.current.objHeight + dy / zoom),
-          };
-        }
-        return obj;
-      })
-    );
-  }, [resizingId, zoom]);
+    const newObjects = objects.map((obj) => {
+      if (obj.id === resizingId) {
+        return {
+          ...obj,
+          width: Math.max(50, resizeStart.current.objWidth + dx / zoom),
+          height: Math.max(50, resizeStart.current.objHeight + dy / zoom),
+        };
+      }
+      return obj;
+    });
+    updateInterim(newObjects, lines);
+  }, [resizingId, zoom, objects, lines, updateInterim]);
 
   const handleResizeEnd = useCallback(() => {
     if (resizingId) {
-      addToHistory(objects, lines);
+      commitToHistory(objects, lines);
     }
     setResizingId(null);
-  }, [resizingId, objects, lines, addToHistory]);
+  }, [objects, lines, commitToHistory]);
 
   const handleEditText = useCallback((obj: CanvasObject) => {
     if (obj.type !== "text") return;
@@ -516,15 +556,13 @@ export default function CanvasEditor({
       height,
       url,
     };
-    setObjects((prev) => {
-      const next = [...prev, newObject];
-      addToHistory(next, lines);
-      return next;
-    });
-  }, [pan, zoom, lines, addToHistory]);
+    const next = [...objects, newObject];
+    commitToHistory(next, lines);
+  }, [pan, zoom, objects, lines, commitToHistory]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const handleImageButtonClick = useCallback(() => fileInputRef.current?.click(), []);
+  
   const handleFileChange = useCallback((e1: React.ChangeEvent<HTMLInputElement>) => {
     const file = e1.target.files?.[0];
     if (!file) return;
@@ -600,14 +638,14 @@ export default function CanvasEditor({
     }
   }, [editTitleValue, title, canvasId]);
 
-  // ✅ Автосохранение в БД с debounce 1 секунда (это синхронизация ВНЕШНЕЙ системы, что разрешено)
+  // ✅ 3. Автосохранение в БД (debounce 1 сек), БЕЗ localStorage
   useEffect(() => {
     if (readOnly) return;
     if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
 
     saveTimeoutRef.current = setTimeout(async () => {
       try {
-        await saveCanvasData(canvasId, { objects, lines });
+        await saveCanvasData(canvasId, { objects: history.current.objects, lines: history.current.lines });
       } catch (error) {
         console.error("Ошибка сохранения в БД:", error);
       }
@@ -616,32 +654,12 @@ export default function CanvasEditor({
     return () => {
       if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
     };
-  }, [objects, lines, canvasId, readOnly]);
+  }, [history.current.objects, history.current.lines, canvasId, readOnly]);
 
-  // ✅ Обработчики Undo/Redo
-  const handleUndo = useCallback(() => {
-    if (historyStep > 0) {
-      const newStep = historyStep - 1;
-      historyStepRef.current = newStep;
-      setHistoryStep(newStep);
-      setObjects(history[newStep].objects);
-      setLines(history[newStep].lines);
-    }
-  }, [history, historyStep]);
-
-  const handleRedo = useCallback(() => {
-    if (historyStep < history.length - 1) {
-      const newStep = historyStep + 1;
-      historyStepRef.current = newStep;
-      setHistoryStep(newStep);
-      setObjects(history[newStep].objects);
-      setLines(history[newStep].lines);
-    }
-  }, [history, historyStep]);
-
-  // ✅ Глобальные горячие клавиши
+  // ✅ 4. Горячие клавиши Undo/Redo
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (readOnly) return;
       if (!(e.ctrlKey || e.metaKey)) return;
       if (e.key === "z" && !e.shiftKey) {
         e.preventDefault();
@@ -653,32 +671,7 @@ export default function CanvasEditor({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [handleUndo, handleRedo]);
-
-  useEffect(() => {
-    const handleResize = () => {
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      const dpr = window.devicePixelRatio || 1;
-      const width = 10000;
-      const height = 10000;
-      canvas.width = width * dpr;
-      canvas.height = height * dpr;
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
-
-      const ctx = canvas.getContext("2d");
-      if (ctx) {
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.scale(dpr, dpr);
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-      }
-    };
-    handleResize();
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
+  }, [handleUndo, handleRedo, readOnly]);
 
   const redrawCanvas = useCallback(() => {
     if (rafIdRef.current) cancelAnimationFrame(rafIdRef.current);
@@ -720,6 +713,31 @@ export default function CanvasEditor({
     });
   }, [lines, getCtx]);
 
+  // ✅ 5. Оптимизированный Resize (ИСПРАВЛЕНИЕ JANK): размер canvas = viewport, а не 10000x10000
+  useEffect(() => {
+    const handleResize = () => {
+      const canvas = canvasRef.current;
+      const viewport = viewportRef.current;
+      if (!canvas || !viewport) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const width = viewport.clientWidth;
+      const height = viewport.clientHeight;
+
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      
+      // Перерисовываем после изменения размера
+      redrawCanvas();
+    };
+
+    handleResize();
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, [redrawCanvas]);
+
   useEffect(() => {
     redrawCanvas();
   }, [redrawCanvas]);
@@ -745,9 +763,8 @@ export default function CanvasEditor({
   const completedCounter = initialTasks.filter((t) => t.completed).length;
   const completedPercent = taskCounter === 0 ? 0 : (completedCounter / taskCounter) * 100;
 
-  // ✅ Безопасное чтение из state во время рендера (НЕ из ref)
-  const canUndo = historyStep > 0;
-  const canRedo = historyStep < history.length - 1;
+  const canUndo = history.past.length > 0;
+  const canRedo = history.future.length > 0;
 
   const renderedObjects = useMemo(() =>
     objects.map((obj) => {
@@ -780,7 +797,6 @@ export default function CanvasEditor({
           }`}
           onMouseDown={(e) => {
             if (activeTool === "pen" || activeTool === "eraser") {
-              if (activeTool === "eraser") isDrawingRef.current = true;
               startDrawing(e);
             } else {
               handlePanStart(e);
@@ -818,8 +834,8 @@ export default function CanvasEditor({
           <div
             className="absolute bg-white origin-top-left"
             style={{
-              width: 10000,
-              height: 10000,
+              width: "100%",
+              height: "100%",
               transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
               transition: isPanning ? "none" : isZoomAnimating ? "transform 200ms ease-out" : "none",
               backgroundImage: "radial-gradient(circle, #d4d4d8 2px, transparent 1px)",
@@ -1071,7 +1087,6 @@ export default function CanvasEditor({
 
         <div className="w-px h-6 bg-white/30"></div>
 
-        {/* ✅ Кнопки Undo/Redo */}
         {!readOnly && (
           <>
             <button
