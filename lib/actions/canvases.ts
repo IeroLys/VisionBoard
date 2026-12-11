@@ -156,7 +156,6 @@ export async function saveCanvasData(
   const userId = await getUserId();
   if (!userId) return { ok: false, error: UNAUTHORIZED };
 
-  // Сначала проверяем, существует ли канва и получаем её projectId для проверки прав
   const found = await db.query.canvas.findFirst({
     where: eq(canvas.id, canvasId),
     columns: { projectId: true },
@@ -164,12 +163,10 @@ export async function saveCanvasData(
   
   if (!found) return { ok: false, error: NOT_FOUND };
 
-  // Проверяем, что пользователь имеет право редактировать этот проект
   if (!(await canEditProject(found.projectId, userId))) {
     return { ok: false, error: UNAUTHORIZED };
   }
 
-  // Обновляем только колонку data
   await db
     .update(canvas)
     .set({ data })

@@ -1,6 +1,4 @@
-import type { TestRectangleObject as T } from "./types";
-
-export default function TestRectangleObject({ obj }: { obj: T }) {
+export default function TestRectangleObject(_props: { obj: unknown }) {
   return (
     <div
       style={{

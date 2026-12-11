@@ -3,7 +3,6 @@ import { pgEnum, pgTable, text, timestamp, boolean, index, primaryKey, uniqueInd
 
 export const projectRole = pgEnum("project_role", ["editor", "viewer"]);
 
-// ✅ 1. Создаем строгий тип для данных канвы, чтобы избежать 'any'
 export type CanvasData = {
   objects: {
     id: string;
@@ -181,7 +180,6 @@ export const canvas = pgTable(
     projectId: text("project_id")
       .notNull()
       .references(() => project.id, { onDelete: "cascade" }),
-    // ✅ 2. Используем строгий тип и корректное значение по умолчанию
     data: jsonb("data")
       .$type<CanvasData>()
       .default({ objects: [], lines: [] }),
