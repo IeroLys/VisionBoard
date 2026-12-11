@@ -1,6 +1,6 @@
 import { render, fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import LoginForm from './LoginForm';
+import LoginForm from '../authForms/LoginForm';
 
 const mockReplace = vi.hoisted(() => vi.fn());
 const mockRefresh = vi.hoisted(() => vi.fn());

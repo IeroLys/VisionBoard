@@ -54,10 +54,13 @@ export default function InviteRegisterForm({ inviteToken }: { inviteToken?: stri
     <form onSubmit={handleSubmit} className="flex flex-col gap-4 text-left">
       
       <div>
-        <label className="block text-[20px] text-black font-['Inter'] font-light mb-1 ml-2">
+        {/* ✅ ДОБАВЛЕНО: htmlFor */}
+        <label htmlFor="name" className="block text-[20px] text-black font-['Inter'] font-light mb-1 ml-2">
           Введите имя:
         </label>
+        {/* ✅ ДОБАВЛЕНО: id */}
         <input
+          id="name"
           type="text"
           value={name}
           onChange={(e) => { setName(e.target.value); setError(""); }}
@@ -66,10 +69,11 @@ export default function InviteRegisterForm({ inviteToken }: { inviteToken?: stri
       </div>
 
       <div>
-        <label className="block text-[20px] text-black font-['Inter'] font-light mb-1 ml-2">
+        <label htmlFor="email" className="block text-[20px] text-black font-['Inter'] font-light mb-1 ml-2">
           Введите email:
         </label>
         <input
+          id="email"
           type="email"
           value={email}
           onChange={(e) => { setEmail(e.target.value); setError(""); }}
@@ -78,19 +82,22 @@ export default function InviteRegisterForm({ inviteToken }: { inviteToken?: stri
       </div>
 
       <div>
-        <label className="block text-[20px] text-black font-['Inter'] font-light mb-1 ml-2">
+        <label htmlFor="password" className="block text-[20px] text-black font-['Inter'] font-light mb-1 ml-2">
           Придумайте пароль:
         </label>
         <div className="relative">
           <input
+            id="password"
             type={showPassword ? "text" : "password"}
             value={password}
             onChange={(e) => { setPassword(e.target.value); setError(""); }}
             className="w-full text-black px-4 py-3 pr-12 bg-white rounded-[20px] border-2 border-main focus:outline-none focus:ring-2 focus:ring-main focus:border-transparent transition-all"
           />
+          {/* ✅ ДОБАВЛЕНО: aria-label для стабильности тестов */}
           <button
             type="button"
             onClick={() => setShowPassword(!showPassword)}
+            aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
             className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-main transition-colors"
           >
             {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}

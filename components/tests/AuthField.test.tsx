@@ -1,6 +1,6 @@
 import { render, fireEvent, screen } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
-import AuthField from './AuthField';
+import AuthField from '../authForms/AuthField';
 
 describe('Компонент AuthField', () => {
   it('корректно рендерит label и input', () => {

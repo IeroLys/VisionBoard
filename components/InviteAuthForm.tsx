@@ -43,8 +43,11 @@ export default function InviteAuthForm({ inviteToken }: { inviteToken?: string }
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4 text-left">
       <div>
-        <label className="block text-[20px] text-black font-['Inter'] font-light mb-1 ml-2">Введите email:</label>
+        <label htmlFor="email" className="block text-[20px] text-black font-['Inter'] font-light mb-1 ml-2">
+          Введите email:
+        </label>
         <input
+          id="email"
           type="email"
           value={email}
           onChange={(e) => { setEmail(e.target.value); setError(""); }}
@@ -53,9 +56,12 @@ export default function InviteAuthForm({ inviteToken }: { inviteToken?: string }
       </div>
 
       <div>
-        <label className="block text-[20px] text-black font-['Inter'] font-light mb-1 ml-2">Введите пароль:</label>
+        <label htmlFor="password" className="block text-[20px] text-black font-['Inter'] font-light mb-1 ml-2">
+          Введите пароль:
+        </label>
         <div className="relative">
           <input
+            id="password"
             type={showPassword ? "text" : "password"}
             value={password}
             onChange={(e) => { setPassword(e.target.value); setError(""); }}
@@ -64,6 +70,7 @@ export default function InviteAuthForm({ inviteToken }: { inviteToken?: string }
           <button
             type="button"
             onClick={() => setShowPassword(!showPassword)}
+            aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
             className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-main transition-colors"
           >
             {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
