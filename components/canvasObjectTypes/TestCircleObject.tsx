@@ -1,6 +1,4 @@
-import type { TestCircleObject as T } from "./types";
-
-export default function TestCircleObject({ obj }: { obj: T }) {
+export default function TestCircleObject({ obj }: { obj: unknown }) {
   return (
     <div
       style={{

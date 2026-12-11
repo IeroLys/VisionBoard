@@ -36,6 +36,13 @@
       "when": 1795941599621,
       "tag": "0004_dizzy_carnage",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796851719359,
+      "tag": "0005_wooden_stepford_cuckoos",
+      "breakpoints": true
     }
   ]
 }

@@ -3,7 +3,7 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
-import { canvas, project, task, type Canvas, type Task } from "@/db/schema";
+import { canvas, project, task, type Canvas, type Task, type CanvasData } from "@/db/schema";
 import { canEditProject, getProjectRole } from "@/lib/server/project-access";
 import {
   type ActionResult,
@@ -147,4 +147,29 @@ export async function renameCanvas(
   revalidatePath(`/project/${projectId}`);
   revalidatePath(`/canvas/${canvasId}`);
   return { ok: true, data: updated };
+}
+
+export async function saveCanvasData(
+  canvasId: string,
+  data: CanvasData
+): Promise<ActionResult<void>> {
+  const userId = await getUserId();
+  if (!userId) return { ok: false, error: UNAUTHORIZED };
+
+  const found = await db.query.canvas.findFirst({
+    where: eq(canvas.id, canvasId),
+    columns: { projectId: true },
+  });
+  
+  if (!found) return { ok: false, error: NOT_FOUND };
+
+  if (!(await canEditProject(found.projectId, userId))) {
+    return { ok: false, error: UNAUTHORIZED };
+  }
+
+  await db
+    .update(canvas)
+    .set({ data })
+    .where(eq(canvas.id, canvasId));
+    return { ok: true, data: undefined };
 }
