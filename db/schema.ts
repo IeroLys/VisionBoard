@@ -1,4 +1,4 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import { pgEnum, pgTable, text, timestamp, boolean, index, primaryKey, uniqueIndex, jsonb } from "drizzle-orm/pg-core";
 
 export const projectRole = pgEnum("project_role", ["editor", "viewer"]);
@@ -189,7 +189,10 @@ export const canvas = pgTable(
       .$onUpdate(() => new Date())
       .notNull(),
   },
-  (table) => [index("canvas_projectId_idx").on(table.projectId)],
+  (table) => [
+    index("canvas_projectId_idx").on(table.projectId),
+    uniqueIndex("canvas_project_title_lower_idx").on(table.projectId, sql`lower(${table.title})`),
+  ],
 );
 
 export const task = pgTable(

@@ -61,16 +61,22 @@ export function useCanvas(canvasId: string, readOnly: boolean, initialObjects: C
 
   // ---------- автосохранение ----------
   const pending = useRef<Scene | null>(null);
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
   const flush = useCallback(async () => {
     const data = pending.current;
     if (!data) return;
     pending.current = null;
-    try {
-      const res = await saveCanvasData(canvasId, data);
-      if (!res.ok) console.error("Ошибка сохранения:", res.error);
-    } catch (e) {
-      console.error("Ошибка сохранения:", e);
-    }
+    saveQueue.current = saveQueue.current
+      .catch(() => undefined)
+      .then(async () => {
+        try {
+          const res = await saveCanvasData(canvasId, data);
+          if (!res.ok) console.error("Ошибка сохранения:", res.error);
+        } catch (e) {
+          console.error("Ошибка сохранения:", e);
+        }
+      });
+    await saveQueue.current;
   }, [canvasId]);
   useEffect(() => {
     sceneRef.current = h.present;

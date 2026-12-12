@@ -15,6 +15,76 @@ import {
 
 export type CanvasWithTasks = Canvas & { tasks: Task[] };
 
+const MAX_CANVAS_BYTES = 8 * 1024 * 1024;
+const MAX_CANVAS_OBJECTS = 2_000;
+const MAX_CANVAS_LINES = 10_000;
+const MAX_CANVAS_POINTS = 100_000;
+const MAX_COORDINATE = 10_000_000;
+const OBJECT_TYPES = new Set(["testRectangle", "testCircle", "testTriangle", "text", "image"]);
+const HEX_COLOR = /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i;
+const DUPLICATE_CANVAS_TITLE = "Холст с таким названием уже существует";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isFiniteNumber(value: unknown, min = -MAX_COORDINATE, max = MAX_COORDINATE): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
+}
+
+function isCanvasTitleConflict(error: unknown) {
+  return isRecord(error) && error.code === "23505" && error.constraint_name === "canvas_project_title_lower_idx";
+}
+
+function isCanvasData(value: unknown): value is CanvasData {
+  if (!isRecord(value) || !Array.isArray(value.objects) || !Array.isArray(value.lines)) return false;
+  if (value.objects.length > MAX_CANVAS_OBJECTS || value.lines.length > MAX_CANVAS_LINES) return false;
+
+  const ids = new Set<string>();
+  for (const object of value.objects) {
+    if (!isRecord(object) || typeof object.id !== "string" || !object.id || object.id.length > 100) return false;
+    if (ids.has(object.id) || !OBJECT_TYPES.has(String(object.type))) return false;
+    ids.add(object.id);
+    if (!isFiniteNumber(object.x) || !isFiniteNumber(object.y)) return false;
+
+    if (object.type === "text") {
+      if (
+        typeof object.text !== "string" || object.text.length > 100_000 ||
+        !isFiniteNumber(object.fontSize, 10, 150) ||
+        typeof object.bold !== "boolean" || typeof object.italic !== "boolean" ||
+        typeof object.underline !== "boolean"
+      ) return false;
+    } else {
+      if (!isFiniteNumber(object.width, 1, MAX_COORDINATE) || !isFiniteNumber(object.height, 1, MAX_COORDINATE)) return false;
+      if (object.type === "image") {
+        if (typeof object.url !== "string" || !/^data:image\/(?:webp|png|jpeg);base64,[\da-z+/]+=+$/i.test(object.url)) return false;
+      } else if (object.color !== undefined && (typeof object.color !== "string" || !HEX_COLOR.test(object.color))) {
+        return false;
+      }
+    }
+
+    if (object.rotation !== undefined && !isFiniteNumber(object.rotation, -360_000, 360_000)) return false;
+  }
+
+  let totalPoints = 0;
+  for (const line of value.lines) {
+    if (!isRecord(line) || !Array.isArray(line.points) || line.points.length < 2) return false;
+    if (typeof line.color !== "string" || !HEX_COLOR.test(line.color) || !isFiniteNumber(line.size, 0.1, 100)) return false;
+    totalPoints += line.points.length;
+    if (totalPoints > MAX_CANVAS_POINTS) return false;
+    for (const point of line.points) {
+      if (!isRecord(point) || !isFiniteNumber(point.x) || !isFiniteNumber(point.y)) return false;
+    }
+  }
+
+  try {
+    const serialized = JSON.stringify(value);
+    return typeof serialized === "string" && new TextEncoder().encode(serialized).byteLength <= MAX_CANVAS_BYTES;
+  } catch {
+    return false;
+  }
+}
+
 export async function getProjectWithCanvases(projectId: string) {
   const userId = await getUserId();
   if (!userId) return null;
@@ -56,13 +126,15 @@ export async function createCanvas(
     ),
   });
   if (duplicate) {
-    return { ok: false, error: "Холст с таким названием уже существует" };
+    return { ok: false, error: DUPLICATE_CANVAS_TITLE };
   }
 
   const [created] = await db
     .insert(canvas)
     .values({ title: parsed.title, projectId })
+    .onConflictDoNothing()
     .returning();
+  if (!created) return { ok: false, error: DUPLICATE_CANVAS_TITLE };
 
   revalidatePath(`/project/${projectId}`);
   return { ok: true, data: { ...created, tasks: [] } };
@@ -135,14 +207,21 @@ export async function renameCanvas(
     ),
   });
   if (duplicate) {
-    return { ok: false, error: "Холст с таким названием уже существует" };
+    return { ok: false, error: DUPLICATE_CANVAS_TITLE };
   }
 
-  const [updated] = await db
-    .update(canvas)
-    .set({ title: parsed.title })
-    .where(eq(canvas.id, canvasId))
-    .returning();
+  let updated: Canvas | undefined;
+  try {
+    [updated] = await db
+      .update(canvas)
+      .set({ title: parsed.title })
+      .where(eq(canvas.id, canvasId))
+      .returning();
+  } catch (error) {
+    if (isCanvasTitleConflict(error)) return { ok: false, error: DUPLICATE_CANVAS_TITLE };
+    throw error;
+  }
+  if (!updated) return { ok: false, error: NOT_FOUND };
 
   revalidatePath(`/project/${projectId}`);
   revalidatePath(`/canvas/${canvasId}`);
@@ -151,10 +230,14 @@ export async function renameCanvas(
 
 export async function saveCanvasData(
   canvasId: string,
-  data: CanvasData
+  rawData: unknown
 ): Promise<ActionResult<void>> {
   const userId = await getUserId();
   if (!userId) return { ok: false, error: UNAUTHORIZED };
+
+  if (!isCanvasData(rawData)) {
+    return { ok: false, error: "Некорректные или слишком большие данные холста" };
+  }
 
   const found = await db.query.canvas.findFirst({
     where: eq(canvas.id, canvasId),
@@ -163,13 +246,11 @@ export async function saveCanvasData(
   
   if (!found) return { ok: false, error: NOT_FOUND };
 
-  if (!(await canEditProject(found.projectId, userId))) {
-    return { ok: false, error: UNAUTHORIZED };
-  }
+  if (!(await canEditProject(found.projectId, userId))) return { ok: false, error: NOT_FOUND };
 
   await db
     .update(canvas)
-    .set({ data })
+    .set({ data: rawData })
     .where(eq(canvas.id, canvasId));
-    return { ok: true, data: undefined };
+  return { ok: true, data: undefined };
 }
