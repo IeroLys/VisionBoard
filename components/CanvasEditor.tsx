@@ -261,7 +261,7 @@ export default function CanvasEditor({
             </button>
             <input type="file" accept="image/*" ref={fileInputRef} onChange={handleFileChange} className="hidden" />
             <ShapeMenu {...c} />
-            <button className={toolClass(false)} title="Комментарии">
+            <button onClick={() => setActiveTool("comment")} className={toolClass(activeTool === "comment")} title="Комментарии: нажмите на холст, чтобы добавить">
               <MessageCircle size={20} />
             </button>
 

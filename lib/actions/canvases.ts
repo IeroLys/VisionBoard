@@ -20,7 +20,7 @@ const MAX_CANVAS_OBJECTS = 2_000;
 const MAX_CANVAS_LINES = 10_000;
 const MAX_CANVAS_POINTS = 100_000;
 const MAX_COORDINATE = 10_000_000;
-const OBJECT_TYPES = new Set(["testRectangle", "testCircle", "testTriangle", "text", "image"]);
+const OBJECT_TYPES = new Set(["testRectangle", "testCircle", "testTriangle", "text", "comment", "image"]);
 const HEX_COLOR = /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i;
 const DUPLICATE_CANVAS_TITLE = "Холст с таким названием уже существует";
 
@@ -54,6 +54,8 @@ function isCanvasData(value: unknown): value is CanvasData {
         typeof object.bold !== "boolean" || typeof object.italic !== "boolean" ||
         typeof object.underline !== "boolean"
       ) return false;
+    } else if (object.type === "comment") {
+      if (typeof object.text !== "string" || !object.text.trim() || object.text.length > 2_000) return false;
     } else {
       if (!isFiniteNumber(object.width, 1, MAX_COORDINATE) || !isFiniteNumber(object.height, 1, MAX_COORDINATE)) return false;
       if (object.type === "image") {

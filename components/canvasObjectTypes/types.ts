@@ -24,6 +24,15 @@ export type TextObjectType = {
   rotation?: number;
 };
 
+export type CommentObjectType = {
+  id: string;
+  type: "comment";
+  x: number;
+  y: number;
+  text: string;
+  rotation?: number;
+};
+
 export type ImageObject = BaseObject & { type: "image"; url: string };
 
-export type CanvasObject = ShapeObjectType | TextObjectType | ImageObject;
+export type CanvasObject = ShapeObjectType | TextObjectType | CommentObjectType | ImageObject;

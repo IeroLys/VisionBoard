@@ -9,7 +9,8 @@ import type { CanvasObject, ShapeType, TextObjectType } from "@/components/canva
 
 export type Line = { points: { x: number; y: number }[]; color: string; size: number };
 type Scene = { objects: CanvasObject[]; lines: Line[] };
-type Tool = "hand" | "pen" | "text" | "eraser";
+type Tool = "hand" | "pen" | "text" | "eraser" | "comment";
+type CommentDraft = { x: number; y: number; text: string; id?: string };
 type Gesture =
   | { type: "pan"; sx: number; sy: number; x: number; y: number }
   | { type: "move" | "resize" | "rotate"; sx: number; sy: number; obj: CanvasObject; cx: number; cy: number }
@@ -161,6 +162,7 @@ export function useCanvas(canvasId: string, readOnly: boolean, initialObjects: C
   // ---------- инструменты ----------
   const [activeTool, setActiveTool] = useState<Tool>("hand");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [commentDraft, setCommentDraft] = useState<CommentDraft | null>(null);
   const [brushColor, setBrushColor] = useState("#000000");
   const [brushSize, setBrushSize] = useState(3);
   const [isPanning, setIsPanning] = useState(false);
@@ -232,6 +234,26 @@ export function useCanvas(canvasId: string, readOnly: boolean, initialObjects: C
     focusText();
   };
 
+  const saveComment = () => {
+    const draft = commentDraft;
+    if (!draft || !draft.text.trim()) return;
+    const text = draft.text.trim();
+    const id = draft.id ?? crypto.randomUUID();
+    commit((s) => ({
+      ...s,
+      objects: draft.id
+        ? s.objects.map((obj) => obj.id === id && obj.type === "comment" ? { ...obj, x: draft.x, y: draft.y, text } : obj)
+        : [...s.objects, { id, type: "comment" as const, x: draft.x, y: draft.y, text }],
+    }));
+    setSelectedId(id);
+    setCommentDraft(null);
+    setActiveTool("hand");
+  };
+  const cancelComment = useCallback(() => {
+    setCommentDraft(null);
+    setActiveTool("hand");
+  }, []);
+
   // ---------- объекты ----------
   const editRef = useRef(handleEditText);
   useEffect(() => { editRef.current = handleEditText; });
@@ -245,10 +267,20 @@ export function useCanvas(canvasId: string, readOnly: boolean, initialObjects: C
       snapshot.current = sceneRef.current;
       gesture.current = { type: mode, sx: e.clientX, sy: e.clientY, obj, cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
     },
-    remove: (id) => commit((s) => ({ ...s, objects: s.objects.filter((o) => o.id !== id) })),
+    remove: (id) => {
+      commit((s) => s.objects.some((o) => o.id === id)
+        ? { ...s, objects: s.objects.filter((o) => o.id !== id) }
+        : s);
+      setSelectedId((current) => current === id ? null : current);
+    },
     edit: (id, e) => {
       const obj = sceneRef.current.objects.find((o) => o.id === id);
-      if (obj) editRef.current(obj, e);
+      if (obj?.type === "comment") {
+        setCommentDraft({ id, x: obj.x, y: obj.y, text: obj.text });
+        setActiveTool("comment");
+      } else if (obj) {
+        editRef.current(obj, e);
+      }
     },
   }));
 
@@ -279,9 +311,19 @@ export function useCanvas(canvasId: string, readOnly: boolean, initialObjects: C
   };
 
   // ---------- мышь ----------
-  const erase = (p: { x: number; y: number }) => live((s) => {
+  const erase = (p: { x: number; y: number }, clientX: number, clientY: number) => live((s) => {
     const left = s.lines.filter((l) => !nearLine(p.x, p.y, l, 15 / viewRef.current.z + l.size / 2));
-    return left.length === s.lines.length ? s : { ...s, lines: left };
+    const erasedObjects = new Set<string>();
+    stageRef.current?.querySelectorAll<HTMLElement>("[data-canvas-object-id]").forEach((el) => {
+      const rect = el.getBoundingClientRect();
+      if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
+        const id = el.dataset.canvasObjectId;
+        if (id) erasedObjects.add(id);
+      }
+    });
+    const hasErasedObject = s.objects.some((obj) => erasedObjects.has(obj.id));
+    const objects = hasErasedObject ? s.objects.filter((obj) => !erasedObjects.has(obj.id)) : s.objects;
+    return left.length === s.lines.length && objects === s.objects ? s : { ...s, lines: left, objects };
   });
 
   const onMouseDown = (e: React.MouseEvent) => {
@@ -295,7 +337,7 @@ export function useCanvas(canvasId: string, readOnly: boolean, initialObjects: C
     } else if (e.button === 0 && drawing && !readOnly) {
       const p = toWorld(e.clientX, e.clientY);
       if (activeTool === "pen") gesture.current = { type: "draw", line: { points: [p], color: brushColor, size: brushSize } };
-      else { snapshot.current = sceneRef.current; gesture.current = { type: "erase" }; erase(p); }
+      else { snapshot.current = sceneRef.current; gesture.current = { type: "erase" }; erase(p, e.clientX, e.clientY); }
     }
   };
 
@@ -305,7 +347,7 @@ export function useCanvas(canvasId: string, readOnly: boolean, initialObjects: C
     if (g.type === "pan") {
       const x = g.x + e.clientX - g.sx, y = g.y + e.clientY - g.sy;
       setView((v) => ({ ...v, x, y }));
-    } else if (g.type === "erase") erase(toWorld(e.clientX, e.clientY));
+    } else if (g.type === "erase") erase(toWorld(e.clientX, e.clientY), e.clientX, e.clientY);
     else if (g.type === "draw") {
       g.line.points.push(toWorld(e.clientX, e.clientY));
       const ctx = context();
@@ -319,7 +361,7 @@ export function useCanvas(canvasId: string, readOnly: boolean, initialObjects: C
       else if (g.type === "rotate") {
         const turn = Math.atan2(e.clientY - g.cy, e.clientX - g.cx) - Math.atan2(g.sy - g.cy, g.sx - g.cx);
         next = { ...o, rotation: (o.rotation ?? 0) + (turn * 180) / Math.PI };
-      } else if (o.type !== "text") {
+      } else if (o.type !== "text" && o.type !== "comment") {
         const width = Math.max(50, o.width + dx * cos + dy * sin);
         const height = Math.max(50, o.height - dx * sin + dy * cos);
         const dw = width - o.width, dh = height - o.height;
@@ -342,22 +384,40 @@ export function useCanvas(canvasId: string, readOnly: boolean, initialObjects: C
   const onClick = (e: React.MouseEvent) => {
     if (textRef.current) return handleSaveText();
     if (activeTool === "text" && !readOnly) openText({ ...toWorld(e.clientX, e.clientY), html: "" });
+    if (activeTool === "comment" && !readOnly && !(e.target as HTMLElement).closest("[data-canvas-object-id]")) {
+      setCommentDraft({ ...toWorld(e.clientX, e.clientY), text: "" });
+    }
   };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
-      if (readOnly || !(e.ctrlKey || e.metaKey) || el.isContentEditable || el.tagName === "INPUT") return;
+      if (readOnly) return;
+      if (e.key === "Escape" && commentDraft) {
+        cancelComment();
+        return;
+      }
+      if (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName)) return;
+      if ((e.key === "Delete" || e.key === "Backspace") && selectedId) {
+        e.preventDefault();
+        commit((s) => s.objects.some((o) => o.id === selectedId)
+          ? { ...s, objects: s.objects.filter((o) => o.id !== selectedId) }
+          : s);
+        setSelectedId(null);
+        return;
+      }
+      if (!(e.ctrlKey || e.metaKey)) return;
       if (e.code !== "KeyZ" && e.code !== "KeyY") return; // работает и в русской раскладке
       e.preventDefault();
       if (e.code === "KeyY" || e.shiftKey) handleRedo(); else handleUndo();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [readOnly, handleUndo, handleRedo]);
+  }, [readOnly, selectedId, commentDraft, cancelComment, commit, handleUndo, handleRedo]);
 
   return {
     readOnly, objects, view, viewportRef, stageRef, canvasRef, actions, isPanning, commit, addAtCenter,
+    commentDraft, setCommentDraft, saveComment, cancelComment,
     activeTool, setActiveTool, selectedId, brushColor, setBrushColor, brushSize, setBrushSize,
     textInput, textareaRef, ignoreBlurRef, textSettings, fontSizeInput, setFontSizeInput,
     handleEditText, handleSaveText, closeText, handleSettingsChange, applyFontSize,
@@ -371,12 +431,13 @@ export function useCanvas(canvasId: string, readOnly: boolean, initialObjects: C
 type Api = ReturnType<typeof useCanvas>;
 
 export function CanvasStage({
-  view, activeTool: tool, textInput: t, textSettings: s,
+  view, activeTool: tool, textInput: t, textSettings: s, commentDraft, setCommentDraft, saveComment, cancelComment,
   actions, canvasRef, closeText, handleSaveText, ignoreBlurRef, isPanning, objects, onClick, onMouseDown, onMouseMove, onMouseUp, readOnly, selectedId, stageRef, textareaRef,
 }: Api) {
   const drawing = tool === "pen" || tool === "eraser";
   const cursor = tool === "text" ? "cursor-text" : tool === "pen" ? "cursor-crosshair"
-    : tool === "eraser" ? "cursor-cell" : isPanning ? "cursor-grabbing" : "cursor-default";
+    : tool === "eraser" ? "cursor-cell" : tool === "comment" ? "cursor-crosshair"
+      : isPanning ? "cursor-grabbing" : "cursor-default";
   return (
     <div ref={stageRef} className={`relative flex-1 overflow-hidden bg-white ${cursor}`}
       onMouseDown={onMouseDown} onMouseMove={onMouseMove} onMouseUp={onMouseUp}
@@ -408,6 +469,35 @@ export function CanvasStage({
         )}
       </div>
       <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 h-full w-full" />
+      {commentDraft && (
+        <form
+          className="absolute bottom-24 left-1/2 z-50 w-72 -translate-x-1/2 rounded-xl border border-amber-300 bg-amber-50 p-3 shadow-xl"
+          onSubmit={(e) => { e.preventDefault(); saveComment(); }}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <label className="mb-2 block text-sm font-medium text-gray-800">
+            {commentDraft.id ? "Изменить комментарий" : "Новый комментарий"}
+          </label>
+          <textarea
+            autoFocus
+            maxLength={2000}
+            rows={3}
+            value={commentDraft.text}
+            onChange={(e) => setCommentDraft((draft) => draft ? { ...draft, text: e.target.value } : draft)}
+            placeholder="Напишите комментарий…"
+            className="w-full resize-y rounded-md border border-amber-200 bg-white p-2 text-sm text-gray-900 outline-none focus:ring-2 focus:ring-amber-400"
+          />
+          <div className="mt-2 flex justify-end gap-2">
+            <button type="button" onClick={cancelComment} className="rounded-md px-3 py-1.5 text-sm text-gray-700 hover:bg-amber-100">
+              Отмена
+            </button>
+            <button type="submit" disabled={!commentDraft.text.trim()} className="rounded-md bg-amber-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-600 disabled:opacity-50">
+              Сохранить
+            </button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }
@@ -416,7 +506,7 @@ export function ShapeMenu({ addAtCenter, commit, objects, selectedId }: Api) {
   const [open, setOpen] = useState(false);
   const [color, setColor] = useState("#6B78E5");
   const found = objects.find((o) => o.id === selectedId);
-  const selected = found && found.type !== "text" && found.type !== "image" ? found : null;
+  const selected = found && found.type !== "text" && found.type !== "image" && found.type !== "comment" ? found : null;
   const update = (patch: { color?: string; type?: ShapeType }) => commit((s) => ({
     ...s, objects: s.objects.map((o) => (o.id === selected?.id ? { ...o, ...patch } as CanvasObject : o)),
   }));
