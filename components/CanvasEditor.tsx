@@ -94,25 +94,39 @@ export default function CanvasEditor({
 
           <div className="p-4 border-b border-main/10">
             {isEditingTitle && !readOnly ? (
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-2" data-testid="title-edit-form">
                 <input
+                  data-testid="title-input"
                   type="text"
                   value={editTitleValue}
                   onChange={(e) => { setEditTitleValue(e.target.value); setTitleError(""); }}
                   className="w-full bg-white rounded px-3 py-2 text-[16px] text-black outline-none focus:ring-2 focus:ring-main"
                   autoFocus
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") handleSaveTitle();
+                    if (e.key === "Enter") void handleSaveTitle();
                     if (e.key === "Escape") setIsEditingTitle(false);
                   }}
                 />
                 <div className="flex justify-center gap-2">
-                  <button onClick={handleSaveTitle} className="p-1 bg-white rounded hover:bg-gray-100 text-black"><Check size={18} /></button>
-                  <button onClick={() => setIsEditingTitle(false)} className="p-1 bg-white rounded hover:bg-gray-100 text-black"><X size={18} /></button>
+                  <button 
+                    data-testid="save-title-btn"
+                    onClick={() => void handleSaveTitle()} 
+                    className="p-1 bg-white rounded hover:bg-gray-100 text-black"
+                  >
+                    <Check size={18} />
+                  </button>
+                  <button 
+                    data-testid="cancel-title-btn"
+                    onClick={() => setIsEditingTitle(false)} 
+                    className="p-1 bg-white rounded hover:bg-gray-100 text-black"
+                  >
+                    <X size={18} />
+                  </button>
                 </div>
               </div>
             ) : (
               <div
+                data-testid="title-display"
                 onClick={() => { if (readOnly) return; setEditTitleValue(title); setIsEditingTitle(true); }}
                 className={`bg-[#9FCEFF] rounded-[15px] px-4 py-2 text-center ${readOnly ? "" : "cursor-pointer hover:bg-[#7cb2eb] transition-colors"}`}
                 title={readOnly ? "Только просмотр" : "Нажмите, чтобы изменить название"}
@@ -120,7 +134,7 @@ export default function CanvasEditor({
                 <h2 className="text-[18px] font-['Inter'] font-medium text-black truncate">{title}</h2>
               </div>
             )}
-            {titleError && <p className="text-red-500 text-[12px] mt-1 text-center">{titleError}</p>}
+            {titleError && <p className="text-red-500 text-[12px] mt-1 text-center" data-testid="title-error">{titleError}</p>}
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 pb-0">

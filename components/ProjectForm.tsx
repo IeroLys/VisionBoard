@@ -42,6 +42,7 @@ export default function ProjectForm({
   const [isLeaveConfirmOpen, setIsLeaveConfirmOpen] = useState(false)
   const [canvs, setCanvs] = useState<Canvas[]>(initialCanvases)
   const [showAll, setShowAll] = useState(false)
+  
   const canEdit = currentRole !== "viewer"
   const isOwner = currentRole === "owner"
   const roleLabel =
@@ -107,6 +108,7 @@ export default function ProjectForm({
                 onClick={() => setIsInviteOpen(true)}
                 className="rounded-[15px] bg-white p-3 text-black shadow-sm transition-shadow hover:text-main-desaturated hover:shadow-md"
                 title="Пригласить участников"
+                aria-label="Пригласить участников"
               >
                 <Users size={28} />
               </button>
@@ -116,6 +118,7 @@ export default function ProjectForm({
                 onClick={() => setIsLeaveConfirmOpen(true)}
                 className="flex items-center gap-2 rounded-[15px] bg-white px-4 py-3 text-black shadow-sm transition-shadow hover:text-main-desaturated hover:shadow-md"
                 title="Покинуть доску"
+                aria-label="Покинуть доску"
               >
                 <LogOut size={22} />
                 <span className="hidden sm:inline">Покинуть</span>
@@ -126,6 +129,7 @@ export default function ProjectForm({
               href="/"
               className="rounded-[15px] bg-white p-3 text-black shadow-sm transition-shadow hover:text-main-desaturated hover:shadow-md"
               title="На главную"
+              aria-label="На главную"
             >
               <Home size={28} />
             </Link>
@@ -160,6 +164,7 @@ export default function ProjectForm({
               {canEdit && (
                 <button
                   onClick={() => setIsModalOpen(true)}
+                  aria-label="Создать холст"
                   className="group flex h-35 w-35 items-center justify-center rounded-full bg-[#E6F0FF] text-main-desaturated transition-colors hover:bg-[#d4e5fc]"
                 >
                   <Plus
@@ -221,6 +226,7 @@ export default function ProjectForm({
                     <div className="flex h-130 w-full flex-col gap-2">
                       <button
                         onClick={() => setIsModalOpen(true)}
+                        aria-label="Создать холст"
                         className="group flex h-full w-full flex-col items-center justify-center rounded-[15px] bg-overcast-sky transition-colors hover:bg-[#c2ddf8]"
                       >
                         <div className="flex h-17.5 w-17.5 items-center justify-center rounded-full bg-white shadow-sm transition-transform group-hover:scale-105">

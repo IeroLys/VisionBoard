@@ -5,7 +5,7 @@ import {
   validateRequired,
   compactErrors,
   authErrorMessage,
-} from './shared';
+} from '../authForms/shared';
 
 describe('Функции валидации и утилиты', () => {
   describe('validateEmail', () => {

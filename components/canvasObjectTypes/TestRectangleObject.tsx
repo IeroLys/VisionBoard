@@ -1,10 +1,16 @@
-export default function TestRectangleObject(_props: { obj: unknown }) {
+
+import type { ShapeObjectType } from "./types";
+
+export default function TestRectangleObject({ obj }: { obj: ShapeObjectType }) {
   return (
     <div
       style={{
         width: "100%",
         height: "100%",
-        background: "blue",
+        background: obj.color || "blue",
+        transform: obj.rotation !== undefined ? `rotate(${obj.rotation}deg)` : undefined,
+        pointerEvents: "none",
+        userSelect: "none",
       }}
     />
   );
