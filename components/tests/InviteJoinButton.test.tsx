@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import InviteJoinButton from './InviteJoinButton';
+import InviteJoinButton from '../InviteJoinButton';
 
 // 1. Мокаем серверное действие
 const mockJoinProjectByToken = vi.fn();

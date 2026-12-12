@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import InviteRegisterForm from './InviteRegisterForm';
+import InviteRegisterForm from '../InviteRegisterForm';
 
 // 1. Мокаем next/navigation
 const mockPush = vi.fn();

@@ -1,7 +1,7 @@
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import InviteModal from './InviteModal';
+import InviteModal from '../InviteModal';
 
 // 1. Мокаем next/image БЕЗ any
 vi.mock('next/image', () => {

@@ -1,8 +1,8 @@
-import { render, act, fireEvent } from '@testing-library/react';
+import { render, act, fireEvent, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useEffect } from 'react';
-import { useCanvas, CanvasStage, type Line } from './use-canvas';
-import type { CanvasObject, TextObjectType } from './canvasObjectTypes/types';
+import { useCanvas, CanvasStage, type Line } from '../use-canvas';
+import type { CanvasObject, TextObjectType } from '../canvasObjectTypes/types';
 
 // --- 1. Моки внешних зависимостей ---
 vi.mock('@/lib/actions/canvases', () => ({
@@ -301,4 +301,67 @@ describe('useCanvas & CanvasStage', () => {
     
     expect(currentApi!.textInput).toBeNull();
   });
+
+    it('обрабатывает горячие клавиши Undo/Redo (Ctrl+Z / Ctrl+Y)', () => {
+    let currentApi: ReturnType<typeof useCanvas> | undefined;
+    render(
+      <TestHarness 
+        objects={initialObjects} 
+        lines={[]} 
+        onApiReady={(api) => { currentApi = api; }} 
+      />
+    );
+
+    // 1. Делаем изменение
+    act(() => {
+      currentApi!.commit((s) => ({
+        ...s,
+        objects: [...s.objects, { id: 'obj-2', type: 'testRectangle', x: 0, y: 0, width: 10, height: 10 }],
+      }));
+    });
+    expect(currentApi!.objects).toHaveLength(2);
+
+    // 2. Симулируем нажатие Ctrl+Z (Undo)
+    act(() => {
+      fireEvent.keyDown(window, { code: 'KeyZ', ctrlKey: true, metaKey: false });
+    });
+    expect(currentApi!.objects).toHaveLength(1);
+
+    // 3. Симулируем нажатие Ctrl+Y (Redo)
+    act(() => {
+      fireEvent.keyDown(window, { code: 'KeyY', ctrlKey: true, metaKey: false });
+    });
+    expect(currentApi!.objects).toHaveLength(2);
+  });
+
+  it('позволяет переключаться на инструмент рисования и менять настройки кисти', () => {
+    let currentApi: ReturnType<typeof useCanvas> | undefined;
+    render(
+      <TestHarness 
+        objects={[]} 
+        lines={[]} 
+        onApiReady={(api) => { currentApi = api; }} 
+      />
+    );
+
+    act(() => currentApi!.setActiveTool('pen'));
+    act(() => currentApi!.setBrushColor('#FF0000'));
+    act(() => currentApi!.setBrushSize(5));
+
+    expect(currentApi!.activeTool).toBe('pen');
+    expect(currentApi!.brushColor).toBe('#FF0000');
+    expect(currentApi!.brushSize).toBe(5);
+
+    // Имитируем начало рисования (проверяем, что ошибка не возникает)
+    const viewport = screen.getByTestId('viewport');
+    act(() => {
+      fireEvent.mouseDown(viewport, { button: 0, clientX: 100, clientY: 100 });
+      fireEvent.mouseMove(viewport, { clientX: 150, clientY: 150 });
+      fireEvent.mouseUp(viewport);
+    });
+    
+    // После рисования инструмент должен остаться тем же
+    expect(currentApi!.activeTool).toBe('pen');
+  });
+
 });

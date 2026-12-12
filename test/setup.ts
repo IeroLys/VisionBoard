@@ -1,13 +1,29 @@
+// test/setup.ts
 
+// ✅ ЭТА СТРОКА РЕШАЕТ ПРОБЛЕМУ: Глобально добавляет матчеры toBeInTheDocument, toBeDisabled и т.д.
 import '@testing-library/jest-dom/vitest';
+
 import { vi } from 'vitest';
 
-vi.stubGlobal('ResizeObserver', vi.fn().mockImplementation((callback: ResizeObserverCallback) => {
-  callback([{ contentRect: { width: 800, height: 600 } } as ResizeObserverEntry], {} as ResizeObserver);
-  return { observe: vi.fn(), disconnect: vi.fn() };
-}));
+// 1. Мок ResizeObserver как класс (поддерживает оператор 'new')
+class ResizeObserverMock {
+  constructor(callback: ResizeObserverCallback) {
+    const mockEntry = {
+      contentRect: { 
+        width: 800, height: 600, top: 0, left: 0, bottom: 600, right: 800, x: 0, y: 0, toJSON: () => ({}) 
+      } as DOMRectReadOnly,
+    } as ResizeObserverEntry;
+    
+    callback([mockEntry], this as unknown as ResizeObserver);
+  }
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
+}
+vi.stubGlobal('ResizeObserver', ResizeObserverMock);
 
-Element.prototype.getBoundingClientRect = vi.fn(() => ({
+// 2. Мок getBoundingClientRect для корректной работы расчетов координат
+const mockGetBoundingClientRect = vi.fn(() => ({
   width: 800,
   height: 600,
   top: 0,
@@ -16,8 +32,6 @@ Element.prototype.getBoundingClientRect = vi.fn(() => ({
   right: 800,
   x: 0,
   y: 0,
-  toJSON: () => {},
+  toJSON: () => ({}),
 }));
-
-vi.stubGlobal('requestAnimationFrame', vi.fn((cb: FrameRequestCallback) => setTimeout(cb, 0)));
-vi.stubGlobal('cancelAnimationFrame', vi.fn());
+Element.prototype.getBoundingClientRect = mockGetBoundingClientRect;
