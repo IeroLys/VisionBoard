@@ -2,8 +2,8 @@
 
 import { useState } from "react"
 import { createPortal } from "react-dom"
-import { ChevronDown, ChevronUp, X } from "lucide-react"
-import { createTask, deleteTask, setTaskCompleted } from "@/lib/actions/tasks"
+import { ChevronDown, ChevronUp, X, Pencil} from "lucide-react"
+import { createTask, deleteTask, setTaskCompleted, updateTask} from "@/lib/actions/tasks"
 import AddTaskModal from "@/components/AddTaskModal"
 
 export type TodoTask = { id: string; title: string; completed: boolean }
@@ -30,7 +30,9 @@ export default function TodoCard({
   const [isExpanded, setIsExpanded] = useState(defaultExpanded)
   const [tasks, setTasks] = useState<TodoTask[]>(initialTasks)
   const sortedTasks = [...tasks].sort((a, b) => Number(a.completed) - Number(b.completed));
-  const [isModalOpen, setIsModalOpen] = useState(false)
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editValue, setEditValue] = useState("")
 
   const showTasks = hideToggle || isExpanded
 
@@ -72,6 +74,35 @@ export default function TodoCard({
     const result = await deleteTask(taskId)
     if (result.ok) setTasks((prev) => prev.filter((t) => t.id !== taskId))
   }
+
+  const startEdit = (task: TodoTask, e: React.SyntheticEvent) => {
+  e.stopPropagation()
+  if (readOnly) return
+  setEditingId(task.id)
+  setEditValue(task.title)
+}
+
+const cancelEdit = () => {
+  setEditingId(null)
+  setEditValue("")
+}
+
+const saveEdit = async (task: TodoTask) => {
+  const title = editValue.trim()
+  if (!title || title === task.title) {
+    cancelEdit()
+    return
+  }
+  const prevTitle = task.title
+  setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, title } : t)))
+  cancelEdit()
+  const result = await updateTask(task.id, title)
+  if (!result.ok) {
+    setTasks((prev) =>
+      prev.map((t) => (t.id === task.id ? { ...t, title: prevTitle } : t))
+    )
+  }
+}
 
   const progressBar = (
     <div
@@ -181,22 +212,48 @@ export default function TodoCard({
                       </div>
                     </label>
 
-                    <span
-                      className={`${textClasses} truncate ${task.completed ? "line-through" : ""}`}
-                      title={task.title}
-                      style={{ color: task.completed ? "#9CA3AF" : "#000000" }}
-                    >
-                      {task.title}
-                    </span>
-
-                    {!readOnly && (
-                      <button
-                        aria-label="Удалить задачу"
-                        onClick={(e) => handleDelete(task.id, e)}
-                        className="shrink-0 text-gray-400 transition-colors hover:text-red-500"
+                    {editingId === task.id ? (
+                      <input
+                        autoFocus
+                        value={editValue}
+                        onChange={(e) => setEditValue(e.target.value)}
+                        onClick={(e) => e.stopPropagation()}
+                        onBlur={() => saveEdit(task)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") saveEdit(task)
+                          if (e.key === "Escape") cancelEdit()
+                        }}
+                        className={`${textClasses} min-w-0 rounded-md border border-[#6B78E5] bg-white px-2 outline-none`}
+                        style={{ color: "#000000" }}
+                      />
+                    ) : (
+                      <span
+                        className={`${textClasses} truncate ${task.completed ? "line-through" : ""} ${readOnly ? "" : "cursor-text"}`}
+                        title={task.title}
+                        style={{ color: task.completed ? "#9CA3AF" : "#000000" }}
+                        onDoubleClick={(e) => startEdit(task, e)}
                       >
-                        <X size={20} />
-                      </button>
+                        {task.title}
+                      </span>
+                    )}
+
+                    {!readOnly && editingId !== task.id && (
+                      <>
+                        <button
+                          aria-label="Редактировать задачу"
+                          onClick={(e) => startEdit(task, e)}
+                          className="shrink-0 text-gray-400 transition-colors hover:text-[#6B78E5]"
+                        >
+                          <Pencil size={18} />
+                        </button>
+                        <button
+                          aria-label="Удалить задачу"
+                          onClick={(e) => handleDelete(task.id, e)}
+                          className="shrink-0 text-gray-400 transition-colors hover:text-red-500"
+                        >
+                          <X size={20} />
+                        </button>
+                      </>
                     )}
                   </li>
                 ))}

@@ -96,3 +96,26 @@ export async function deleteTask(
   revalidatePath(`/project/${editable.projectId}`)
   return { ok: true, data: { id: taskId } }
 }
+
+export async function updateTask(
+  taskId: string,
+  rawTitle: string
+): Promise<ActionResult<Task>> {
+  const userId = await getUserId()
+  if (!userId) return { ok: false, error: UNAUTHORIZED }
+
+  const editable = await editableTask(userId, taskId)
+  if (!editable) return { ok: false, error: NOT_FOUND }
+
+  const parsed = parseTitle(rawTitle, "Пожалуйста, введите название задачи")
+  if (!parsed.ok) return parsed
+
+  const [updated] = await db
+    .update(task)
+    .set({ title: parsed.title })
+    .where(eq(task.id, taskId))
+    .returning()
+
+  revalidatePath(`/project/${editable.projectId}`)
+  return { ok: true, data: updated }
+}
