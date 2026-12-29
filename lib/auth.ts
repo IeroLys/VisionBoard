@@ -19,10 +19,18 @@ export const auth = betterAuth({
     provider: "pg",
     schema: {
       ...schema,
-      user: schema.user
-    }
+      user: schema.user,
+    },
   }),
   emailAndPassword: {
     enabled: true,
+  },
+  user: {
+    additionalFields: {
+      image: {
+        type: "string",
+        required: false,
+      },
+    },
   },
 });

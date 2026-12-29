@@ -12,6 +12,7 @@ export default async function MainPage() {
   return (
     <MainDashboard
       userName={session.user.name}
+      userImage={session.user.image ?? null}  
       initialProjects={projects.map((p) => ({
         id: p.id,
         title: p.title,
