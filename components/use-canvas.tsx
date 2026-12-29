@@ -303,11 +303,16 @@ export function useCanvas(canvasId: string, readOnly: boolean, initialObjects: C
     const bmp = await createImageBitmap(file);
     const k = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));
     const c = document.createElement("canvas");
-    c.width = bmp.width * k;
-    c.height = bmp.height * k;
+    c.width = Math.round(bmp.width * k);
+    c.height = Math.round(bmp.height * k);
     c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
     const half = Math.min(1, 500 / Math.max(c.width, c.height));
-    addAtCenter({ type: "image", url: c.toDataURL("image/webp", 0.8), width: c.width * half, height: c.height * half });
+    addAtCenter({
+      type: "image",
+      url: c.toDataURL("image/webp", 0.8),
+      width: Math.round(c.width * half),
+      height: Math.round(c.height * half),
+    });
   };
 
   // ---------- мышь ----------
