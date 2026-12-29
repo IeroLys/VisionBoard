@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isCanvasData } from "../canvases";
+import { isCanvasData } from "@/lib/canvas-validation"
 
 // ============================================================================
 // 1. ТЕСТОВЫЕ ДАННЫЕ
