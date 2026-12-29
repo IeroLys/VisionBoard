@@ -1,11 +1,12 @@
 "use client"
 
-import { Camera, Settings, Plus, ChevronDown, ChevronUp } from "lucide-react"
+import { Settings, Plus, ChevronDown, ChevronUp } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
 import LogoutButton from "@/components/LogoutButton"
 import CreateBoardModal from "@/components/create-project"
 import ItemMenu from "@/components/item-menu"
+import ProfileAvatar from "@/components/ProfileAvatar"
 import {
   createProject,
   deleteProject,
@@ -26,9 +27,11 @@ type Project = {
 export default function MainDashboard({
   initialProjects = [],
   userName,
+  userImage = null,
 }: {
   initialProjects?: Project[]
   userName?: string
+  userImage?: string | null
 }) {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [projects, setProjects] = useState<Project[]>(initialProjects)
@@ -80,14 +83,14 @@ export default function MainDashboard({
     <div className="flex min-h-screen flex-col items-center bg-gray-50 px-4 py-12">
       <div className="flex w-full max-w-275 flex-col gap-8">
         <div className="flex flex-col items-stretch gap-6 md:flex-row">
-          <div className="mx-auto flex h-40 w-40 shrink-0 items-center justify-center rounded-[20px] border border-main bg-white md:mx-0">
-            <button
-              className="text-gray-800 transition-colors hover:text-main"
-              aria-label="Сменить аватар"
-            >
-              <Camera size={56} strokeWidth={1.5} />
-            </button>
-          </div>
+          {/* Аватар профиля */}
+          <ProfileAvatar
+            initialImage={userImage}
+            userName={userName || "Пользователь"}
+            size={160}
+            shape="square"
+            className="mx-auto shrink-0 md:mx-0"
+          />
 
           <div className="flex flex-1 items-center justify-between rounded-[20px] bg-overcast-sky p-8">
             <div className="flex flex-col gap-2">
@@ -120,8 +123,7 @@ export default function MainDashboard({
             <div className="flex flex-col items-center justify-center">
               <p className="mb-6 text-center font-['Inter'] text-[26px] leading-snug font-light text-main-desaturated">
                 У вас пока нет проектов,
-                <br />
-                начать работу?
+                <br /> начать работу?
               </p>
               <button
                 onClick={() => setIsModalOpen(true)}

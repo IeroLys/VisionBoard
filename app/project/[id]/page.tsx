@@ -30,6 +30,7 @@ export default async function ProjectPage({ params }: Props) {
       initialCanvases={project.canvases.map((c) => ({
         id: c.id,
         title: c.title,
+        data: c.data,
         tasks: c.tasks.map((t) => ({
           id: t.id,
           title: t.title,

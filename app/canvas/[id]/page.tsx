@@ -1,10 +1,8 @@
 import { notFound } from "next/navigation";
 import { getCanvas } from "@/lib/actions/canvases";
 import CanvasEditor from "@/components/CanvasEditor";
-// ✅ 1. Импортируем строгий тип объекта
 import type { CanvasObject } from "@/components/canvasObjectTypes/types";
 
-// ✅ 2. Дублируем тип Line локально (чтобы избежать циклических импортов из CanvasEditor)
 type Line = {
   points: { x: number; y: number }[];
   color: string;
@@ -19,7 +17,6 @@ export default async function CanvasPage({ params }: { params: Promise<{ id: str
     notFound();
   }
 
-  // ✅ 3. Явно указываем TypeScript, что данные из БД соответствуют нашим строгим типам
   const rawData = (canvas.data as { objects: CanvasObject[]; lines: Line[] } | null) ?? { objects: [], lines: [] };
   
   const initialObjects = rawData.objects ?? [];

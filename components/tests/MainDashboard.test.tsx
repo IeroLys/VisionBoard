@@ -12,6 +12,7 @@ vi.mock('@/lib/actions/projects', () => ({
   createProject: vi.fn(),
   renameProject: vi.fn(),
   deleteProject: vi.fn(),
+  leaveProject: vi.fn(),
 }));
 
 // 2. Мокаем форматирование для предсказуемого вывода
@@ -24,7 +25,16 @@ vi.mock('@/lib/format', () => ({
   },
 }));
 
-// 3. Мокаем дочерние компоненты, чтобы тестировать только логику MainDashboard
+// 3. Мокаем ProfileAvatar (новая фича Маши)
+vi.mock('@/components/ProfileAvatar', () => ({
+  default: ({ userName, size }: { userName: string; size: number }) => (
+    <div data-testid="profile-avatar" style={{ width: size, height: size }}>
+      {userName}
+    </div>
+  ),
+}));
+
+// 4. Мокаем дочерние компоненты
 vi.mock('@/components/create-project', () => ({
   default: ({ onCreate, onClose }: { onCreate: (name: string) => void; onClose: () => void }) => (
     <div data-testid="create-project-modal" role="dialog">
@@ -43,10 +53,12 @@ vi.mock('@/components/item-menu', () => ({
     itemTitle,
     onRename,
     onDelete,
+    onLeave,
   }: {
     itemTitle: string;
     onRename?: (title: string) => void;
-    onDelete: () => void;
+    onDelete?: () => void;
+    onLeave?: () => void;
   }) => (
     <div data-testid={`item-menu-${itemTitle}`}>
       {onRename && (
@@ -54,9 +66,16 @@ vi.mock('@/components/item-menu', () => ({
           Переименовать
         </button>
       )}
-      <button data-testid={`delete-${itemTitle}`} onClick={() => onDelete()}>
-        Удалить
-      </button>
+      {onDelete && (
+        <button data-testid={`delete-${itemTitle}`} onClick={() => onDelete()}>
+          Удалить
+        </button>
+      )}
+      {onLeave && (
+        <button data-testid={`leave-${itemTitle}`} onClick={() => onLeave()}>
+          Покинуть
+        </button>
+      )}
     </div>
   ),
 }));
@@ -73,7 +92,7 @@ describe('Компонент MainDashboard', () => {
   it('корректно рендерит пустое состояние и имя пользователя', () => {
     render(<MainDashboard userName="Иван Иванов" />);
     
-    expect(screen.getByText('Иван Иванов')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Иван Иванов' })).toBeInTheDocument();
     expect(screen.getByText(/У вас пока нет проектов/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Создать проект' })).toBeInTheDocument();
   });
@@ -102,7 +121,7 @@ describe('Компонент MainDashboard', () => {
       id: string;
       title: string;
       description: string;
-      inviteToken: null,
+      inviteToken: null;
       createdAt: Date;
       updatedAt: Date;
       userId: string;
@@ -121,7 +140,7 @@ describe('Компонент MainDashboard', () => {
     
     expect(screen.queryByTestId('create-project-modal')).not.toBeInTheDocument();
     expect(screen.getByText('Новый тестовый проект')).toBeInTheDocument();
-    expect(screen.getByText('0 холстов · создан 01.01.2024')).toBeInTheDocument();
+    expect(screen.getByText(/0 холстов · создан 01\.01\.2024/)).toBeInTheDocument();
   });
 
   it('корректно работает переключатель "Посмотреть все проекты" и "Скрыть"', async () => {
@@ -155,7 +174,6 @@ describe('Компонент MainDashboard', () => {
   });
 
   it('успешно переименовывает проект и обновляет состояние', async () => {
-    // ✅ ИСПРАВЛЕНО: добавлены недостающие поля createdAt, updatedAt, userId
     vi.mocked(projectActions.renameProject).mockResolvedValue({
       ok: true,
       data: { 
@@ -171,7 +189,7 @@ describe('Компонент MainDashboard', () => {
       id: string; 
       title: string; 
       description: string;
-      inviteToken: null,
+      inviteToken: null;
       createdAt: Date; 
       updatedAt: Date; 
       userId: string; 
@@ -191,7 +209,6 @@ describe('Компонент MainDashboard', () => {
   });
 
   it('успешно удаляет проект и обновляет состояние', async () => {
-    // ✅ Для надежности явно указываем тип и для deleteProject
     vi.mocked(projectActions.deleteProject).mockResolvedValue({
       ok: true,
       data: { id: 'p1' },

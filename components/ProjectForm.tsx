@@ -13,13 +13,16 @@ import { updateProjectDescription } from "@/lib/actions/projects"
 import { pluralRu } from "@/lib/format"
 import { ConfirmDialog } from "@/components/dialog"
 import { leaveProject } from "@/lib/actions/projects"
+import CanvasPreview from "@/components/CanvasPreview"
+import type { CanvasData } from "@/db/schema"
+
 import {
   createCanvas,
   deleteCanvas,
   renameCanvas,
 } from "@/lib/actions/canvases"
 
-type Canvas = { id: string; title: string; tasks: TodoTask[] }
+type Canvas = { id: string; title: string; tasks: TodoTask[]; data?: CanvasData | null }
 
 export default function ProjectForm({
   id,
@@ -177,103 +180,124 @@ export default function ProjectForm({
             </div>
           ) : (
             <div className="flex w-full flex-col gap-4">
-              <div
-                className={`w-full ${showAll ? "max-h-125 overflow-y-auto pr-2" : ""}`}
-              >
-                <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-                  {visibleCanvs.map((canvas) => (
-                    <div
-                      key={canvas.id}
-                      onClick={() => router.push(`/canvas/${canvas.id}`)}
-                      className="flex h-130 w-full cursor-pointer flex-col gap-2 transition-transform duration-200 hover:scale-[1.02]"
-                    >
-                      <div className="flex h-full flex-col rounded-[15px] bg-overcast-sky p-4 transition-colors hover:bg-[#c2ddf8]">
-                        <div className="mb-2 flex items-start justify-between gap-2">
-                          <span className="block overflow-hidden font-['Inter'] text-[26px] font-light text-ellipsis whitespace-nowrap text-black">
-                            {canvas.title}
-                          </span>
-                          {canEdit && (
-                            <div onClick={(e) => e.stopPropagation()}>
-                              <ItemMenu
-                                itemTitle={canvas.title}
-                                kind={{
-                                  label: "холста",
-                                  renameTitle: "Переименование",
-                                  deleteTitle: "Удалить холст?",
-                                  deleteWarning:
-                                    "Все задачи холста будут удалены без возможности восстановления.",
-                                }}
-                                onRename={(newTitle) =>
-                                  handleRenameCanvas(canvas.id, newTitle)
-                                }
-                                onDelete={() => handleDeleteCanvas(canvas.id)}
-                              />
-                            </div>
-                          )}
-                        </div>
-                        <div className="mt-auto flex min-h-0 flex-1 flex-col justify-end overflow-hidden">
-                          <TodoCard
-                            canvasId={canvas.id}
-                            initialTasks={canvas.tasks}
-                            readOnly={!canEdit}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-
-                  {!showAll && canEdit && (
-                    <div className="flex h-130 w-full flex-col gap-2">
-                      <button
-                        onClick={() => setIsModalOpen(true)}
-                        aria-label="Создать холст"
-                        className="group flex h-full w-full flex-col items-center justify-center rounded-[15px] bg-overcast-sky transition-colors hover:bg-[#c2ddf8]"
-                      >
-                        <div className="flex h-17.5 w-17.5 items-center justify-center rounded-full bg-white shadow-sm transition-transform group-hover:scale-105">
-                          <Plus
-                            size={40}
-                            className="text-main-desaturated"
-                            strokeWidth={2}
-                          />
-                        </div>
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {showViewAllButton && (
-                <div className="flex w-full flex-col gap-3">
-                  <button
-                    onClick={() => setShowAll(true)}
-                    className="flex w-full items-center justify-center gap-2 rounded-[10px] bg-overcast-sky py-3 font-['Inter'] text-[16px] font-normal text-main-desaturated transition-colors hover:bg-[#c2ddf8]"
-                  >
-                    Посмотреть все холсты ({canvs.length})
-                    <ChevronDown size={20} />
-                  </button>
-                </div>
-              )}
-
-              {showAll && (
-                <div className="mt-4 flex w-full flex-col gap-3">
-                  {canEdit && (
-                    <button
-                      onClick={() => setIsModalOpen(true)}
-                      className="w-full rounded-[10px] bg-[#6B78E5] py-3 text-[18px] font-normal text-white transition-colors duration-200 hover:bg-[#5A67D8]"
-                    >
-                      Создать холст
-                    </button>
-                  )}
-                  <button
-                    onClick={() => setShowAll(false)}
-                    className="flex w-full items-center justify-center gap-2 rounded-[10px] py-2 font-['Inter'] text-[16px] font-normal text-gray-500 transition-colors hover:text-main-desaturated"
-                  >
-                    Скрыть
-                    <ChevronUp size={20} />
-                  </button>
+  <div className={`w-full ${showAll ? "max-h-125 overflow-y-auto pr-2" : ""}`}>
+    <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+      {visibleCanvs.map((canvas) => {
+        console.log("CANVAS DATA:", canvas.id, canvas.title, canvas.data)
+        return (
+          <div
+            key={canvas.id}
+            onClick={() => router.push(`/canvas/${canvas.id}`)}
+            className="relative flex h-130 w-full cursor-pointer flex-col rounded-[15px] bg-overcast-sky p-4 transition-transform duration-200 hover:scale-[1.02]"
+          >
+            {/* Название */}
+            <div className="mb-2 flex items-start justify-between gap-2">
+              <span className="block overflow-hidden font-['Inter'] text-[26px] font-light text-ellipsis whitespace-nowrap text-black">
+                {canvas.title}
+              </span>
+              {canEdit && (
+                <div onClick={(e) => e.stopPropagation()}>
+                  <ItemMenu
+                    itemTitle={canvas.title}
+                    kind={{
+                      label: "холста",
+                      renameTitle: "Переименование",
+                      deleteTitle: "Удалить холст?",
+                      deleteWarning:
+                        "Все задачи холста будут удалены без возможности восстановления.",
+                    }}
+                    onRename={(newTitle) =>
+                      handleRenameCanvas(canvas.id, newTitle)
+                    }
+                    onDelete={() => handleDeleteCanvas(canvas.id)}
+                  />
                 </div>
               )}
             </div>
+
+            {/* Контейнер для превью и TodoCard */}
+            <div className="relative flex-1">
+              {/* Превью - занимает всё пространство от названия до низа */}
+              <div
+                className="absolute inset-0 overflow-hidden rounded-[10px] bg-white"
+                style={{
+                  backgroundImage: "radial-gradient(circle, #d4d4d8 2px, transparent 1px)",
+                  backgroundSize: "32px 32px",
+                }}
+              >
+                <CanvasPreview
+                  data={canvas.data}
+                  className="h-full w-full"
+                />
+              </div>
+
+              {/* TodoCard поверх превью внизу */}
+              <div className="relative z-10 flex h-full flex-col justify-end">
+                <div className="rounded-t-[12px] bg-white/95 shadow-[0_-4px_12px_rgba(0,0,0,0.08)] backdrop-blur-sm">
+                  <TodoCard
+                    canvasId={canvas.id}
+                    initialTasks={canvas.tasks}
+                    readOnly={!canEdit}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        )
+      })}
+
+      {!showAll && canEdit && (
+        <div className="flex h-130 w-full flex-col gap-2">
+          <button
+            onClick={() => setIsModalOpen(true)}
+            aria-label="Создать холст"
+            className="group flex h-full w-full flex-col items-center justify-center rounded-[15px] bg-overcast-sky transition-colors hover:bg-[#c2ddf8]"
+          >
+            <div className="flex h-17.5 w-17.5 items-center justify-center rounded-full bg-white shadow-sm transition-transform group-hover:scale-105">
+              <Plus
+                size={40}
+                className="text-main-desaturated"
+                strokeWidth={2}
+              />
+            </div>
+          </button>
+        </div>
+      )}
+    </div>
+  </div>
+
+  {showViewAllButton && (
+    <div className="flex w-full flex-col gap-3">
+      <button
+        onClick={() => setShowAll(true)}
+        className="flex w-full items-center justify-center gap-2 rounded-[10px] bg-overcast-sky py-3 font-['Inter'] text-[16px] font-normal text-main-desaturated transition-colors hover:bg-[#c2ddf8]"
+      >
+        Посмотреть все холсты ({canvs.length})
+        <ChevronDown size={20} />
+      </button>
+    </div>
+  )}
+
+  {showAll && (
+    <div className="mt-4 flex w-full flex-col gap-3">
+      {canEdit && (
+        <button
+          onClick={() => setIsModalOpen(true)}
+          className="w-full rounded-[10px] bg-[#6B78E5] py-3 text-[18px] font-normal text-white transition-colors duration-200 hover:bg-[#5A67D8]"
+        >
+          Создать холст
+        </button>
+      )}
+      <button
+        onClick={() => setShowAll(false)}
+        className="flex w-full items-center justify-center gap-2 rounded-[10px] py-2 font-['Inter'] text-[16px] font-normal text-gray-500 transition-colors hover:text-main-desaturated"
+      >
+        Скрыть
+        <ChevronUp size={20} />
+      </button>
+    </div>
+  )}
+</div>
           )}
         </div>
       </div>
