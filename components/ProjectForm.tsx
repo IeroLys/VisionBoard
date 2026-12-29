@@ -13,13 +13,16 @@ import { updateProjectDescription } from "@/lib/actions/projects"
 import { pluralRu } from "@/lib/format"
 import { ConfirmDialog } from "@/components/dialog"
 import { leaveProject } from "@/lib/actions/projects"
+import CanvasPreview from "@/components/CanvasPreview"
+import type { CanvasData } from "@/db/schema"
+
 import {
   createCanvas,
   deleteCanvas,
   renameCanvas,
 } from "@/lib/actions/canvases"
 
-type Canvas = { id: string; title: string; tasks: TodoTask[] }
+type Canvas = { id: string; title: string; tasks: TodoTask[]; data?: CanvasData | null }
 
 export default function ProjectForm({
   id,
@@ -177,50 +180,59 @@ export default function ProjectForm({
             </div>
           ) : (
             <div className="flex w-full flex-col gap-4">
-              <div
-                className={`w-full ${showAll ? "max-h-125 overflow-y-auto pr-2" : ""}`}
-              >
+              <div className={`w-full ${showAll ? "max-h-125 overflow-y-auto pr-2" : ""}`}>
                 <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-                  {visibleCanvs.map((canvas) => (
-                    <div
-                      key={canvas.id}
-                      onClick={() => router.push(`/canvas/${canvas.id}`)}
-                      className="flex h-130 w-full cursor-pointer flex-col gap-2 transition-transform duration-200 hover:scale-[1.02]"
-                    >
-                      <div className="flex h-full flex-col rounded-[15px] bg-overcast-sky p-4 transition-colors hover:bg-[#c2ddf8]">
-                        <div className="mb-2 flex items-start justify-between gap-2">
-                          <span className="block overflow-hidden font-['Inter'] text-[26px] font-light text-ellipsis whitespace-nowrap text-black">
-                            {canvas.title}
-                          </span>
-                          {canEdit && (
-                            <div onClick={(e) => e.stopPropagation()}>
-                              <ItemMenu
-                                itemTitle={canvas.title}
-                                kind={{
-                                  label: "холста",
-                                  renameTitle: "Переименование",
-                                  deleteTitle: "Удалить холст?",
-                                  deleteWarning:
-                                    "Все задачи холста будут удалены без возможности восстановления.",
-                                }}
-                                onRename={(newTitle) =>
-                                  handleRenameCanvas(canvas.id, newTitle)
-                                }
-                                onDelete={() => handleDeleteCanvas(canvas.id)}
-                              />
-                            </div>
-                          )}
-                        </div>
-                        <div className="mt-auto flex min-h-0 flex-1 flex-col justify-end overflow-hidden">
-                          <TodoCard
-                            canvasId={canvas.id}
-                            initialTasks={canvas.tasks}
-                            readOnly={!canEdit}
+                  {visibleCanvs.map((canvas) => {
+                    console.log("CANVAS DATA:", canvas.id, canvas.title, canvas.data)
+                    return (
+                      <div
+                        key={canvas.id}
+                        onClick={() => router.push(`/canvas/${canvas.id}`)}
+                        className="relative flex h-130 w-full cursor-pointer flex-col rounded-[15px] bg-overcast-sky p-4 transition-transform duration-200 hover:scale-[1.02]"
+                      >
+                        {/* Превью канвы как фон с отступами */}
+                        <div className="absolute inset-4 overflow-hidden rounded-[10px] bg-white/50">
+                          <CanvasPreview
+                            data={canvas.data}
+                            className="h-full w-full"
                           />
                         </div>
+                        {/* Контент поверх превью */}
+                        <div className="relative z-10 flex h-full flex-col">
+                          <div className="mb-2 flex items-start justify-between gap-2">
+                            <span className="block overflow-hidden font-['Inter'] text-[26px] font-light text-ellipsis whitespace-nowrap text-black">
+                              {canvas.title}
+                            </span>
+                            {canEdit && (
+                              <div onClick={(e) => e.stopPropagation()}>
+                                <ItemMenu
+                                  itemTitle={canvas.title}
+                                  kind={{
+                                    label: "холста",
+                                    renameTitle: "Переименование",
+                                    deleteTitle: "Удалить холст?",
+                                    deleteWarning:
+                                      "Все задачи холста будут удалены без возможности восстановления.",
+                                  }}
+                                  onRename={(newTitle) =>
+                                    handleRenameCanvas(canvas.id, newTitle)
+                                  }
+                                  onDelete={() => handleDeleteCanvas(canvas.id)}
+                                />
+                              </div>
+                            )}
+                          </div>
+                          <div className="mt-auto flex min-h-0 flex-1 flex-col justify-end overflow-hidden">
+                            <TodoCard
+                              canvasId={canvas.id}
+                              initialTasks={canvas.tasks}
+                              readOnly={!canEdit}
+                            />
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    )
+                  })}
 
                   {!showAll && canEdit && (
                     <div className="flex h-130 w-full flex-col gap-2">
