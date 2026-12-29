@@ -31,10 +31,11 @@ export default defineConfig({
   exclude: [
     'components/ui/**',
     'components/theme-provider.tsx',
-    'lib/server/**',              // ← оставили (там только проверка ролей, можно покрыть потом)
+    'lib/server/**',
     'lib/auth.ts',
     'lib/auth-client.ts',
     'lib/utils.ts',
+    'components/canvasObjectTypes/types.ts'
   ],
 },
   },
