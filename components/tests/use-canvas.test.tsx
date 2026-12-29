@@ -249,34 +249,36 @@ describe('useCanvas & CanvasStage', () => {
   });
 
   it('триггерит автосохранение при изменении сцены (debounce 1000ms)', async () => {
-    const { saveCanvasData } = await import('@/lib/actions/canvases');
-    let currentApi: ReturnType<typeof useCanvas> | undefined;
-    
-    render(
-      <TestHarness 
-        objects={[]} 
-        lines={[]} 
-        onApiReady={(api) => { currentApi = api; }} 
-      />
-    );
+  const { saveCanvasData } = await import('@/lib/actions/canvases');
+  let currentApi: ReturnType<typeof useCanvas> | undefined;
+  
+  render(
+    <TestHarness 
+      objects={[]} 
+      lines={[]} 
+      onApiReady={(api) => { currentApi = api; }} 
+    />
+  );
 
-    act(() => {
-      currentApi!.commit((s) => ({
-        ...s,
-        objects: [...s.objects, { id: 'new-obj', type: 'testRectangle', x: 0, y: 0, width: 10, height: 10 }]
-      }));
-    });
-
-    expect(saveCanvasData).not.toHaveBeenCalled();
-
-    act(() => {
-      vi.advanceTimersByTime(1000);
-    });
-
-    expect(saveCanvasData).toHaveBeenCalledWith('test-canvas-id', expect.objectContaining({
-      objects: expect.arrayContaining([expect.objectContaining({ id: 'new-obj' })])
+  act(() => {
+    currentApi!.commit((s) => ({
+      ...s,
+      objects: [...s.objects, { id: 'new-obj', type: 'testRectangle', x: 0, y: 0, width: 10, height: 10 }]
     }));
   });
+
+  expect(saveCanvasData).not.toHaveBeenCalled();
+
+  // advanceTimersByTime запускает flush синхронно,
+  // а act(async) дожидается микротасков (Promise.then → saveCanvasData)
+  await act(async () => {
+    vi.advanceTimersByTime(1000);
+  });
+
+  expect(saveCanvasData).toHaveBeenCalledWith('test-canvas-id', expect.objectContaining({
+    objects: expect.arrayContaining([expect.objectContaining({ id: 'new-obj' })])
+  }));
+});
 
   it('не позволяет редактировать текст в режиме readOnly', () => {
     const textObj: CanvasObject = { 

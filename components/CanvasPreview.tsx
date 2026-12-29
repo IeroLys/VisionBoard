@@ -111,7 +111,7 @@ function renderObject(obj: CanvasData["objects"][0]) {
           y={obj.y}
           width={obj.width ?? 100}
           height={obj.height ?? 100}
-          preserveAspectRatio="xMidYMid meet"
+          preserveAspectRatio="xMinYMin meet"
         />
       );
     }
@@ -173,7 +173,7 @@ export default function CanvasPreview({ data, className }: Props) {
     <svg
       viewBox={`${bbox.x} ${bbox.y} ${bbox.w} ${bbox.h}`}
       className={className}
-      preserveAspectRatio="xMidYMid meet"
+      preserveAspectRatio="xMinYMin meet"
     >
       {lines.map((line, i) => {
         const pts = line.points.map((p) => `${p.x},${p.y}`).join(" ");

@@ -3,7 +3,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import ProjectForm from '../ProjectForm';
 import type { TodoTask } from '@/components/todo-card';
 
-// Импортируем замокированные функции на верхнем уровне (решает проблему с await внутри describe)
 import { createCanvas, deleteCanvas, renameCanvas } from '@/lib/actions/canvases';
 import { leaveProject, updateProjectDescription } from '@/lib/actions/projects';
 
@@ -41,7 +40,6 @@ vi.mock('@/lib/format', () => ({
   }),
 }));
 
-// ✅ ИСПРАВЛЕНО: Строгая типизация пропсов моков, удаление unused vars (kind, existingCanvs)
 vi.mock('@/components/ProjectDescription', () => ({
   default: ({ onSave, initialDescription }: { onSave: (val: string) => Promise<string | undefined>; initialDescription: string }) => (
     <div data-testid="project-description">
@@ -97,9 +95,9 @@ vi.mock('@/components/dialog', () => ({
 // 2. ТЕСТОВЫЕ ДАННЫЕ
 // ============================================================================
 const mockCanvases = [
-  { id: 'c1', title: 'Canvas 1', tasks: [] as TodoTask[] },
-  { id: 'c2', title: 'Canvas 2', tasks: [] as TodoTask[] },
-  { id: 'c3', title: 'Canvas 3', tasks: [] as TodoTask[] },
+  { id: 'c1', title: 'Canvas 1', data: null, tasks: [] as TodoTask[] },
+  { id: 'c2', title: 'Canvas 2', data: null, tasks: [] as TodoTask[] },
+  { id: 'c3', title: 'Canvas 3', data: null, tasks: [] as TodoTask[] },
 ];
 
 const defaultProps = {
@@ -108,7 +106,7 @@ const defaultProps = {
   description: 'Initial desc',
   currentRole: 'owner' as const,
   memberCount: 1,
-  initialCanvases: [] as { id: string; title: string; tasks: TodoTask[] }[],
+  initialCanvases: [] as { id: string; title: string; data: null; tasks: TodoTask[] }[],
 };
 
 // ============================================================================
@@ -192,7 +190,6 @@ describe('Компонент ProjectForm', () => {
 
   describe('Действия с холстами (CRUD)', () => {
     it('успешно создает новый холст', async () => {
-      // ✅ ИСПРАВЛЕНО: Строгое приведение типа вместо 'as any'
       vi.mocked(createCanvas).mockResolvedValue({ 
         ok: true, 
         data: { id: 'c-new', title: 'New Canvas Title' } 
