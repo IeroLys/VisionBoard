@@ -36,7 +36,7 @@ function isCanvasTitleConflict(error: unknown) {
   return isRecord(error) && error.code === "23505" && error.constraint_name === "canvas_project_title_lower_idx";
 }
 
-function isCanvasData(value: unknown): value is CanvasData {
+export function isCanvasData(value: unknown): value is CanvasData {
   if (!isRecord(value) || !Array.isArray(value.objects) || !Array.isArray(value.lines)) return false;
   if (value.objects.length > MAX_CANVAS_OBJECTS || value.lines.length > MAX_CANVAS_LINES) return false;
 

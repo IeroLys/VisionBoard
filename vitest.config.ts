@@ -17,25 +17,26 @@ export default defineConfig({
     exclude: ['**/node_modules/**', '**/.next/**', '**/e2e/**', '**/dist/**'],
     
     coverage: {
-      provider: 'v8',
-      reporter: ['text', 'json', 'html'],
-      // Включаем только те директории, которые реально покрываем юнит-тестами
-      include: [
-        'components/**/*.{ts,tsx}', 
-        'hooks/**/*.{ts,tsx}',
-        'lib/format.ts', // Единственный lib-файл, который имеет смысл тестировать юнит-тестами
-      ],
-      // ИСКЛЮЧАЕМ из расчета покрытия файлы, которые не являются бизнес-логикой фронтенда:
-      exclude: [
-        'components/ui/**',             // Готовые UI-компоненты (shadcn и т.п.)
-        'components/theme-provider.tsx', // Простой провайдер контекста
-        'lib/actions/**',               // Server Actions (работают с БД, требуют интеграционных тестов)
-        'lib/server/**',                // Серверные утилиты
-        'lib/auth.ts',                  // Конфигурация аутентификации
-        'lib/auth-client.ts',           // Клиент аутентификации
-        'lib/utils.ts',                 // Обычно это просто функция cn()
-      ],
-    },
+  provider: 'v8',
+  reporter: ['text', 'json', 'html'],
+  include: [
+    'components/**/*.{ts,tsx}', 
+    'hooks/**/*.{ts,tsx}',
+    'lib/format.ts',
+    'lib/actions/canvases.ts',
+    'lib/actions/projects.ts',
+    'lib/actions/result.ts',
+    'lib/actions/tasks.ts',
+  ],
+  exclude: [
+    'components/ui/**',
+    'components/theme-provider.tsx',
+    'lib/server/**',              // ← оставили (там только проверка ролей, можно покрыть потом)
+    'lib/auth.ts',
+    'lib/auth-client.ts',
+    'lib/utils.ts',
+  ],
+},
   },
   resolve: {
     alias: {

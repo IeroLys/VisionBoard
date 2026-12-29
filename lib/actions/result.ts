@@ -8,7 +8,7 @@ export const MAX_TITLE_LENGTH = 100;
 
 export async function getUserId(): Promise<string | null> {
   const session = await getServerSession();
-  return session?.user.id ?? null;
+  return session?.user?.id ?? null;
 }
 
 export function parseTitle(
