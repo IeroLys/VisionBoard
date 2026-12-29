@@ -233,11 +233,13 @@ export default function ProjectForm({
 
               {/* TodoCard поверх превью внизу */}
               <div className="relative z-10 flex h-full flex-col justify-end">
-                <TodoCard
-                  canvasId={canvas.id}
-                  initialTasks={canvas.tasks}
-                  readOnly={!canEdit}
-                />
+                <div className="rounded-t-[12px] bg-white/95 shadow-[0_-4px_12px_rgba(0,0,0,0.08)] backdrop-blur-sm">
+                  <TodoCard
+                    canvasId={canvas.id}
+                    initialTasks={canvas.tasks}
+                    readOnly={!canEdit}
+                  />
+                </div>
               </div>
             </div>
           </div>
