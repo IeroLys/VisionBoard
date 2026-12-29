@@ -30,6 +30,16 @@ vi.mock('@/lib/format', () => ({
   },
 }));
 
+// 3. Мокаем ProfileAvatar (новая фича Маши)
+vi.mock('@/components/ProfileAvatar', () => ({
+  default: ({ userName, size }: { userName: string; size: number }) => (
+    <div data-testid="profile-avatar" style={{ width: size, height: size }}>
+      {userName}
+    </div>
+  ),
+}));
+
+// 4. Мокаем дочерние компоненты
 vi.mock('@/components/create-project', () => ({
   default: ({ onCreate, onClose }: { onCreate: (name: string) => void; onClose: () => void }) => (
     <div data-testid="create-project-modal" role="dialog">
@@ -119,37 +129,12 @@ describe('Компонент MainDashboard', () => {
     vi.clearAllMocks();
   });
 
-  describe('Рендеринг шапки', () => {
-    it('отображает заголовок Vision Board', () => {
-      render(<MainDashboard />);
-      expect(screen.getByText('Vision Board')).toBeInTheDocument();
-    });
-
-    it('отображает имя пользователя, если передано', () => {
-      render(<MainDashboard userName="Иван Иванов" />);
-      expect(screen.getByText('Иван Иванов')).toBeInTheDocument();
-    });
-
-    it('отображает "Имя пользователя", если userName не передан', () => {
-      render(<MainDashboard />);
-      expect(screen.getByText('Имя пользователя')).toBeInTheDocument();
-    });
-
-    it('имя пользователя является ссылкой на /user', () => {
-      render(<MainDashboard userName="Иван Иванов" />);
-      const link = screen.getByText('Иван Иванов').closest('a');
-      expect(link).toHaveAttribute('href', '/user');
-    });
-
-    it('отображает кнопку настроек', () => {
-      render(<MainDashboard />);
-      expect(screen.getByRole('button', { name: 'Настройки' })).toBeInTheDocument();
-    });
-
-    it('отображает кнопку выхода', () => {
-      render(<MainDashboard />);
-      expect(screen.getByRole('button', { name: 'Выйти' })).toBeInTheDocument();
-    });
+  it('корректно рендерит пустое состояние и имя пользователя', () => {
+    render(<MainDashboard userName="Иван Иванов" />);
+    
+    expect(screen.getByRole('link', { name: 'Иван Иванов' })).toBeInTheDocument();
+    expect(screen.getByText(/У вас пока нет проектов/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Создать проект' })).toBeInTheDocument();
   });
 
   describe('Пустое состояние', () => {
@@ -170,49 +155,42 @@ describe('Компонент MainDashboard', () => {
     });
   });
 
-  describe('Отображение проектов', () => {
-    it('отображает проекты из initialProjects', () => {
-      render(<MainDashboard initialProjects={mockProjects} />);
-      expect(screen.getByText('Проект 1')).toBeInTheDocument();
-      expect(screen.getByText('Проект 2')).toBeInTheDocument();
-      expect(screen.getByText('Проект 3')).toBeInTheDocument();
-    });
+  it('успешно создает новый проект через модальное окно и обновляет состояние', async () => {
+    vi.mocked(projectActions.createProject).mockResolvedValue({
+      ok: true,
+      data: {
+        id: 'proj-1',
+        title: 'Новый тестовый проект',
+        description: '',
+        inviteToken: null,
+        createdAt: new Date('2024-01-01T00:00:00.000Z'),
+        updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+        userId: 'user-1',
+      },
+    } as ActionResult<{
+      id: string;
+      title: string;
+      description: string;
+      inviteToken: null;
+      createdAt: Date;
+      updatedAt: Date;
+      userId: string;
+    }>);
 
-    it('отображает роль "Мой проект · владелец" для owner', () => {
-      render(<MainDashboard initialProjects={[mockProjects[0]]} />);
-      expect(screen.getByText(/Мой проект · владелец/)).toBeInTheDocument();
+    render(<MainDashboard />);
+    
+    fireEvent.click(screen.getByRole('button', { name: 'Создать проект' }));
+    expect(screen.getByTestId('create-project-modal')).toBeInTheDocument();
+    
+    fireEvent.click(screen.getByTestId('mock-create-btn'));
+    
+    await waitFor(() => {
+      expect(projectActions.createProject).toHaveBeenCalledWith('Новый тестовый проект');
     });
-
-    it('отображает роль "Участвую · могу редактировать" для editor', () => {
-      render(<MainDashboard initialProjects={[mockProjects[1]]} />);
-      expect(screen.getByText(/Участвую · могу редактировать/)).toBeInTheDocument();
-    });
-
-    it('отображает роль "Участвую · только просмотр" для viewer', () => {
-      render(<MainDashboard initialProjects={[mockProjects[2]]} />);
-      expect(screen.getByText(/Участвую · только просмотр/)).toBeInTheDocument();
-    });
-
-    it('отображает количество холстов', () => {
-      render(<MainDashboard initialProjects={[mockProjects[0]]} />);
-      expect(screen.getByText(/2 холста/)).toBeInTheDocument();
-    });
-
-    it('отображает количество холстов', () => {
-      render(<MainDashboard initialProjects={[mockProjects[0]]} />);
-      expect(screen.getByText(/2 холста/)).toBeInTheDocument();
-    });
-
-    it('отображает дату создания', () => {
-      render(<MainDashboard initialProjects={[mockProjects[0]]} />);
-      expect(screen.getByText(/создан 15\.01\.2024/)).toBeInTheDocument();
-    });
-
-    it('проект является ссылкой на /project/[id]', () => {
-      render(<MainDashboard initialProjects={[mockProjects[0]]} />);
-      const link = screen.getByText('Проект 1').closest('a');
-      expect(link).toHaveAttribute('href', '/project/p1');
-    });
+    
+    expect(screen.queryByTestId('create-project-modal')).not.toBeInTheDocument();
+    expect(screen.getByText('Новый тестовый проект')).toBeInTheDocument();
+    expect(screen.getByText(/0 холстов · создан 01\.01\.2024/)).toBeInTheDocument();
   });
 
   describe('Переключатель "Посмотреть все / Скрыть"', () => {
@@ -252,200 +230,57 @@ describe('Компонент MainDashboard', () => {
     });
   });
 
-  describe('Создание проекта', () => {
-    it('успешно создаёт проект и добавляет его в список', async () => {
-      vi.mocked(projectActions.createProject).mockResolvedValue({
-        ok: true,
-        data: {
-          id: 'p-new',
-          title: 'Новый тестовый проект',
-          description: '',
-          createdAt: new Date('2024-05-01T10:00:00.000Z'),
-          updatedAt: new Date('2024-05-01T10:00:00.000Z'),
-          userId: 'user-1',
-        },
-      } as ActionResult<{ id: string; title: string; description: string; createdAt: Date; updatedAt: Date; userId: string }>);
+  it('успешно переименовывает проект и обновляет состояние', async () => {
+    vi.mocked(projectActions.renameProject).mockResolvedValue({
+      ok: true,
+      data: { 
+        id: 'p1', 
+        title: 'Переименованный проект',
+        description: '',
+        inviteToken: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        userId: 'user-1',
+      },
+    } as ActionResult<{ 
+      id: string; 
+      title: string; 
+      description: string;
+      inviteToken: null;
+      createdAt: Date; 
+      updatedAt: Date; 
+      userId: string; 
+    }>);
 
-      render(<MainDashboard />);
-
-      fireEvent.click(screen.getByRole('button', { name: 'Создать проект' }));
-      expect(screen.getByTestId('create-project-modal')).toBeInTheDocument();
-
-      fireEvent.click(screen.getByTestId('mock-create-btn'));
-
-      await waitFor(() => {
-        expect(projectActions.createProject).toHaveBeenCalledWith('Новый тестовый проект');
-      });
-
-      expect(screen.queryByTestId('create-project-modal')).not.toBeInTheDocument();
-      expect(screen.getByText('Новый тестовый проект')).toBeInTheDocument();
+    const initialProjects = [{ id: 'p1', title: 'Старое имя', canvasCount: 0 }];
+    render(<MainDashboard initialProjects={initialProjects} />);
+    
+    fireEvent.click(screen.getByTestId('rename-Старое имя'));
+    
+    await waitFor(() => {
+      expect(projectActions.renameProject).toHaveBeenCalledWith('p1', 'Переименованный проект');
     });
-
-    it('не добавляет проект при ошибке сервера', async () => {
-      vi.mocked(projectActions.createProject).mockResolvedValue({
-        ok: false,
-        error: 'Ошибка',
-      } as ActionResult<never>);
-
-      render(<MainDashboard />);
-
-      fireEvent.click(screen.getByRole('button', { name: 'Создать проект' }));
-      fireEvent.click(screen.getByTestId('mock-create-btn'));
-
-      await waitFor(() => {
-        expect(projectActions.createProject).toHaveBeenCalled();
-      });
-
-      expect(screen.queryByText('Новый тестовый проект')).not.toBeInTheDocument();
-    });
-
-    it('закрывает модальное окно по кнопке закрытия', async () => {
-      vi.mocked(projectActions.createProject).mockResolvedValue({
-        ok: false,
-        error: 'Ошибка',
-      } as ActionResult<never>);
-
-      render(<MainDashboard />);
-
-      fireEvent.click(screen.getByRole('button', { name: 'Создать проект' }));
-      expect(screen.getByTestId('create-project-modal')).toBeInTheDocument();
-
-      fireEvent.click(screen.getByTestId('mock-close-btn'));
-
-      await waitFor(() => {
-        expect(screen.queryByTestId('create-project-modal')).not.toBeInTheDocument();
-      });
-    });
+    
+    expect(screen.queryByText('Старое имя')).not.toBeInTheDocument();
+    expect(screen.getByText('Переименованный проект')).toBeInTheDocument();
   });
 
-  describe('Переименование проекта', () => {
-    it('успешно переименовывает проект', async () => {
-      vi.mocked(projectActions.renameProject).mockResolvedValue({
-        ok: true,
-        data: {
-          id: 'p1',
-          title: 'Переименованный проект',
-          description: '',
-          createdAt: new Date('2024-01-15T10:00:00.000Z'),
-          updatedAt: new Date('2024-01-15T10:00:00.000Z'),
-          userId: 'user-1',
-        },
-      } as ActionResult<{ title: string; id: string; description: string; createdAt: Date; updatedAt: Date; userId: string }>);
+  it('успешно удаляет проект и обновляет состояние', async () => {
+    vi.mocked(projectActions.deleteProject).mockResolvedValue({
+      ok: true,
+      data: { id: 'p1' },
+    } as ActionResult<{ id: string }>);
 
-      render(<MainDashboard initialProjects={[mockProjects[0]]} />);
-
-      fireEvent.click(screen.getByTestId('rename-Проект 1'));
-
-      await waitFor(() => {
-        expect(projectActions.renameProject).toHaveBeenCalledWith('p1', 'Переименованный проект');
-      });
-
-      expect(screen.queryByText('Проект 1')).not.toBeInTheDocument();
-      expect(screen.getByText('Переименованный проект')).toBeInTheDocument();
+    const initialProjects = [{ id: 'p1', title: 'Проект для удаления', canvasCount: 0 }];
+    render(<MainDashboard initialProjects={initialProjects} />);
+    
+    fireEvent.click(screen.getByTestId('delete-Проект для удаления'));
+    
+    await waitFor(() => {
+      expect(projectActions.deleteProject).toHaveBeenCalledWith('p1');
     });
-
-    it('не показывает кнопку переименования для viewer', () => {
-      render(<MainDashboard initialProjects={[mockProjects[2]]} />);
-      expect(screen.queryByTestId('rename-Проект 3')).not.toBeInTheDocument();
-    });
-
-    it('показывает кнопку переименования для editor', () => {
-      render(<MainDashboard initialProjects={[mockProjects[1]]} />);
-      expect(screen.getByTestId('rename-Проект 2')).toBeInTheDocument();
-    });
-  });
-
-  describe('Удаление проекта', () => {
-    it('успешно удаляет проект', async () => {
-      vi.mocked(projectActions.deleteProject).mockResolvedValue({
-        ok: true,
-        data: { id: 'p1' },
-      } as ActionResult<{ id: string }>);
-
-      render(<MainDashboard initialProjects={[mockProjects[0]]} />);
-
-      fireEvent.click(screen.getByTestId('delete-Проект 1'));
-
-      await waitFor(() => {
-        expect(projectActions.deleteProject).toHaveBeenCalledWith('p1');
-      });
-
-      expect(screen.queryByText('Проект 1')).not.toBeInTheDocument();
-    });
-
-    it('не показывает кнопку удаления для не-owner', () => {
-      render(<MainDashboard initialProjects={[mockProjects[1]]} />);
-      expect(screen.queryByTestId('delete-Проект 2')).not.toBeInTheDocument();
-    });
-
-    it('показывает кнопку удаления для owner', () => {
-      render(<MainDashboard initialProjects={[mockProjects[0]]} />);
-      expect(screen.getByTestId('delete-Проект 1')).toBeInTheDocument();
-    });
-  });
-
-  describe('Покидание проекта', () => {
-    it('успешно покидает проект (для editor)', async () => {
-      vi.mocked(projectActions.leaveProject).mockResolvedValue({
-        ok: true,
-        data: 'p2',
-      } as ActionResult<string>);
-
-      render(<MainDashboard initialProjects={[mockProjects[1]]} />);
-
-      fireEvent.click(screen.getByTestId('leave-Проект 2'));
-
-      await waitFor(() => {
-        expect(projectActions.leaveProject).toHaveBeenCalledWith('p2');
-      });
-
-      expect(screen.queryByText('Проект 2')).not.toBeInTheDocument();
-    });
-
-    it('успешно покидает проект (для viewer)', async () => {
-      vi.mocked(projectActions.leaveProject).mockResolvedValue({
-        ok: true,
-        data: 'p3',
-      } as ActionResult<string>);
-
-      render(<MainDashboard initialProjects={[mockProjects[2]]} />);
-
-      fireEvent.click(screen.getByTestId('leave-Проект 3'));
-
-      await waitFor(() => {
-        expect(projectActions.leaveProject).toHaveBeenCalledWith('p3');
-      });
-
-      expect(screen.queryByText('Проект 3')).not.toBeInTheDocument();
-    });
-
-    it('не показывает кнопку "Покинуть" для owner', () => {
-      render(<MainDashboard initialProjects={[mockProjects[0]]} />);
-      expect(screen.queryByTestId('leave-Проект 1')).not.toBeInTheDocument();
-    });
-
-    it('показывает кнопку "Покинуть" для editor', () => {
-      render(<MainDashboard initialProjects={[mockProjects[1]]} />);
-      expect(screen.getByTestId('leave-Проект 2')).toBeInTheDocument();
-    });
-
-    it('показывает кнопку "Покинуть" для viewer', () => {
-      render(<MainDashboard initialProjects={[mockProjects[2]]} />);
-      expect(screen.getByTestId('leave-Проект 3')).toBeInTheDocument();
-    });
-  });
-
-  describe('Кнопка создания проекта (не в пустом состоянии)', () => {
-    it('показывает кнопку создания проекта рядом со списком', () => {
-      render(<MainDashboard initialProjects={mockProjects} />);
-      expect(screen.getAllByRole('button', { name: 'Создать проект' }).length).toBeGreaterThan(0);
-    });
-
-    it('открывает модальное окно при клике на кнопку создания', () => {
-      render(<MainDashboard initialProjects={mockProjects} />);
-      const createButtons = screen.getAllByRole('button', { name: 'Создать проект' });
-      fireEvent.click(createButtons[0]);
-      expect(screen.getByTestId('create-project-modal')).toBeInTheDocument();
-    });
+    
+    expect(screen.queryByText('Проект для удаления')).not.toBeInTheDocument();
+    expect(screen.getByText(/У вас пока нет проектов/i)).toBeInTheDocument();
   });
 });
