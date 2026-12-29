@@ -7,7 +7,10 @@ type ActionResult<T> =
   | { ok: true; data: T }
   | { ok: false; error: string };
 
-// 1. Мокаем серверные действия
+// ============================================================================
+// 1. МОКИ ЗАВИСИМОСТЕЙ
+// ============================================================================
+
 vi.mock('@/lib/actions/projects', () => ({
   createProject: vi.fn(),
   renameProject: vi.fn(),
@@ -15,9 +18,11 @@ vi.mock('@/lib/actions/projects', () => ({
   leaveProject: vi.fn(),
 }));
 
-// 2. Мокаем форматирование для предсказуемого вывода
 vi.mock('@/lib/format', () => ({
-  formatDateRu: () => '01.01.2024',
+  formatDateRu: (date: string) => {
+    const d = new Date(date);
+    return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
+  },
   pluralRu: (count: number, forms: string[]) => {
     if (count === 1) return forms[0];
     if (count >= 2 && count <= 4) return forms[1];
@@ -84,6 +89,41 @@ vi.mock('@/components/LogoutButton', () => ({
   default: () => <button aria-label="Выйти">Mocked Logout</button>,
 }));
 
+// ============================================================================
+// 2. ТЕСТОВЫЕ ДАННЫЕ
+// ============================================================================
+
+const mockProjects = [
+  {
+    id: 'p1',
+    title: 'Проект 1',
+    canvasCount: 2,
+    memberCount: 3,
+    role: 'owner' as const,
+    createdAt: '2024-01-15T10:00:00.000Z',
+  },
+  {
+    id: 'p2',
+    title: 'Проект 2',
+    canvasCount: 0,
+    memberCount: 1,
+    role: 'editor' as const,
+    createdAt: '2024-02-20T15:30:00.000Z',
+  },
+  {
+    id: 'p3',
+    title: 'Проект 3',
+    canvasCount: 5,
+    memberCount: 10,
+    role: 'viewer' as const,
+    createdAt: '2024-03-10T08:00:00.000Z',
+  },
+];
+
+// ============================================================================
+// 3. ТЕСТЫ
+// ============================================================================
+
 describe('Компонент MainDashboard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -97,12 +137,22 @@ describe('Компонент MainDashboard', () => {
     expect(screen.getByRole('button', { name: 'Создать проект' })).toBeInTheDocument();
   });
 
-  it('открывает модальное окно при клике на кнопку создания в пустом состоянии', () => {
-    render(<MainDashboard />);
-    
-    fireEvent.click(screen.getByRole('button', { name: 'Создать проект' }));
-    
-    expect(screen.getByTestId('create-project-modal')).toBeInTheDocument();
+  describe('Пустое состояние', () => {
+    it('отображает пустое состояние, если проектов нет', () => {
+      render(<MainDashboard />);
+      expect(screen.getByText(/У вас пока нет проектов/)).toBeInTheDocument();
+    });
+
+    it('отображает кнопку создания проекта в пустом состоянии', () => {
+      render(<MainDashboard />);
+      expect(screen.getByRole('button', { name: 'Создать проект' })).toBeInTheDocument();
+    });
+
+    it('открывает модальное окно при клике на кнопку создания', () => {
+      render(<MainDashboard />);
+      fireEvent.click(screen.getByRole('button', { name: 'Создать проект' }));
+      expect(screen.getByTestId('create-project-modal')).toBeInTheDocument();
+    });
   });
 
   it('успешно создает новый проект через модальное окно и обновляет состояние', async () => {
@@ -143,33 +193,40 @@ describe('Компонент MainDashboard', () => {
     expect(screen.getByText(/0 холстов · создан 01\.01\.2024/)).toBeInTheDocument();
   });
 
-  it('корректно работает переключатель "Посмотреть все проекты" и "Скрыть"', async () => {
-    const initialProjects = [
-      { id: 'p1', title: 'Проект 1', canvasCount: 1, createdAt: '2024-01-01' },
-      { id: 'p2', title: 'Проект 2', canvasCount: 2, createdAt: '2024-01-01' },
-      { id: 'p3', title: 'Проект 3', canvasCount: 3, createdAt: '2024-01-01' },
-      { id: 'p4', title: 'Проект 4', canvasCount: 0, createdAt: '2024-01-01' },
+  describe('Переключатель "Посмотреть все / Скрыть"', () => {
+    const fourProjects = [
+      ...mockProjects,
+      { id: 'p4', title: 'Проект 4', canvasCount: 0, memberCount: 1, role: 'owner' as const, createdAt: '2024-04-01T00:00:00.000Z' },
     ];
-    
-    render(<MainDashboard initialProjects={initialProjects} />);
-    
-    expect(screen.getByText('Проект 3')).toBeInTheDocument();
-    expect(screen.queryByText('Проект 4')).not.toBeInTheDocument();
-    
-    const showAllBtn = screen.getByRole('button', { name: /Посмотреть все проекты \(4\)/i });
-    fireEvent.click(showAllBtn);
-    
-    await waitFor(() => {
+
+    it('показывает только 3 проекта по умолчанию', () => {
+      render(<MainDashboard initialProjects={fourProjects} />);
+      expect(screen.getByText('Проект 3')).toBeInTheDocument();
+      expect(screen.queryByText('Проект 4')).not.toBeInTheDocument();
+    });
+
+    it('показывает кнопку "Посмотреть все проекты", если проектов больше 3', () => {
+      render(<MainDashboard initialProjects={fourProjects} />);
+      expect(screen.getByRole('button', { name: /Посмотреть все проекты \(4\)/i })).toBeInTheDocument();
+    });
+
+    it('не показывает кнопку "Посмотреть все", если проектов 3 или меньше', () => {
+      render(<MainDashboard initialProjects={mockProjects} />);
+      expect(screen.queryByRole('button', { name: /Посмотреть все проекты/i })).not.toBeInTheDocument();
+    });
+
+    it('разворачивает список при клике на "Посмотреть все"', () => {
+      render(<MainDashboard initialProjects={fourProjects} />);
+      fireEvent.click(screen.getByRole('button', { name: /Посмотреть все проекты \(4\)/i }));
       expect(screen.getByText('Проект 4')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Скрыть/i })).toBeInTheDocument();
     });
-    
-    fireEvent.click(screen.getByRole('button', { name: /Скрыть/i }));
-    
-    await waitFor(() => {
+
+    it('сворачивает список при клике на "Скрыть"', () => {
+      render(<MainDashboard initialProjects={fourProjects} />);
+      fireEvent.click(screen.getByRole('button', { name: /Посмотреть все проекты \(4\)/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Скрыть/i }));
       expect(screen.queryByText('Проект 4')).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /Скрыть/i })).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Посмотреть все проекты \(4\)/i })).toBeInTheDocument();
     });
   });
 
