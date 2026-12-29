@@ -59,7 +59,10 @@ function isCanvasData(value: unknown): value is CanvasData {
     } else {
       if (!isFiniteNumber(object.width, 1, MAX_COORDINATE) || !isFiniteNumber(object.height, 1, MAX_COORDINATE)) return false;
       if (object.type === "image") {
-        if (typeof object.url !== "string" || !/^data:image\/(?:webp|png|jpeg);base64,[\da-z+/]+=+$/i.test(object.url)) return false;
+        const url = object.url;
+        if (typeof url !== "string") return false;
+        if (!/^data:image\/(?:webp|png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/i.test(url)) return false;
+        if (url.length > 5 * 1024 * 1024) return false;
       } else if (object.color !== undefined && (typeof object.color !== "string" || !HEX_COLOR.test(object.color))) {
         return false;
       }
