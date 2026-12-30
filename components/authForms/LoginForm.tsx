@@ -58,7 +58,7 @@ export default function LoginForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-[clamp(0.75rem,1.6vh,1.25rem)]">
       <FormError message={errors.general} />
 
       <AuthField

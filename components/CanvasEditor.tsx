@@ -80,14 +80,14 @@ export default function CanvasEditor({
   const textStyles = [["bold", Bold], ["italic", Italic], ["underline", Underline]] as const;
 
   return (
-    <div className="flex h-screen w-full flex-col bg-gray-200 overflow-hidden relative">
+    <div className="flex h-[100dvh] w-full flex-col bg-gray-200 overflow-hidden relative">
       <div className="flex flex-1 relative overflow-hidden" ref={viewportRef}>
         <CanvasStage {...c} />
 
-        <div className={`absolute right-0 top-0 bottom-0 w-[380px] bg-[#E6F0FF] border-l border-main/20 shadow-2xl transition-transform duration-300 ease-in-out z-20 flex flex-col ${isTodoOpen ? "translate-x-0" : "translate-x-full"}`}>
+        <div className={`absolute right-0 top-0 bottom-0 w-[340px] xl:w-[380px] bg-[#E6F0FF] border-l border-main/20 shadow-2xl transition-transform duration-300 ease-in-out z-20 flex flex-col ${isTodoOpen ? "translate-x-0" : "translate-x-full"}`}>
           <button
             onClick={() => setIsTodoOpen(!isTodoOpen)}
-            className="absolute top-1/2 -left-10 -translate-y-1/2 opacity-40 hover:opacity-100 transition-opacity z-30 text-black"
+            className="absolute top-1/2 -left-9 xl:-left-10 -translate-y-1/2 opacity-40 hover:opacity-100 transition-opacity z-30 text-black"
             title={isTodoOpen ? "Скрыть панель" : "Показать панель"}
           >
             {isTodoOpen ? <ChevronsRight size={36} /> : <ChevronsLeft size={36} />}
@@ -170,7 +170,7 @@ export default function CanvasEditor({
         </div>
       )}
 
-      <div className={`absolute bottom-6 -translate-x-1/2 w-[600px] bg-[#6B78E5] rounded-[15px] px-8 py-2 flex items-center justify-evenly shadow-lg z-30 transition-all duration-300 ${isTodoOpen ? "left-[calc(50%-190px)]" : "left-1/2"}`}>
+      <div className={`absolute bottom-6 left-1/2 -translate-x-1/2 w-[min(600px,calc(100vw-32px))] bg-[#6B78E5] rounded-[15px] px-4 xl:px-8 py-2 flex items-center justify-evenly shadow-lg z-30 transition-all duration-300 ${isTodoOpen ? "xl:left-[calc(50%-190px)]" : ""}`}>
         <Link href={`/project/${projectId}`} className="p-2 bg-white/20 hover:bg-white/40 rounded-md transition-colors text-white" title="Назад к проекту">
           <ArrowLeft size={20} />
         </Link>

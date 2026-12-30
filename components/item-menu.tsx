@@ -4,7 +4,6 @@ import { LogOut, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { ConfirmDialog, RenameDialog } from "@/components/dialog"
 
-
 export default function ItemMenu({
   itemTitle,
   kind,
@@ -24,9 +23,7 @@ export default function ItemMenu({
   onLeave?: () => Promise<string | void>
 }) {
   const [open, setOpen] = useState(false)
-  const [dialog, setDialog] = useState<"rename" | "delete" | "leave" | null>(
-    null
-  )
+  const [dialog, setDialog] = useState<"rename" | "delete" | "leave" | null>(null)
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -74,14 +71,14 @@ export default function ItemMenu({
         {open && (
           <div
             role="menu"
-            className="absolute top-full right-0 z-20 mt-2 min-w-47.5 animate-in overflow-hidden rounded-[12px] bg-white py-1 shadow-lg ring-1 ring-black/5 duration-100 zoom-in-95 fade-in"
+            className="absolute top-full right-0 z-20 mt-2 min-w-[clamp(140px,12vw,190px)] animate-in overflow-hidden rounded-[12px] bg-white py-1 shadow-lg ring-1 ring-black/5 duration-100 zoom-in-95 fade-in"
           >
             {onRename && (
               <button
                 type="button"
                 role="menuitem"
                 onClick={() => openDialog("rename")}
-                className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] text-black transition-colors hover:bg-overcast-sky"
+                className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[clamp(0.8rem,1vw,0.95rem)] text-black transition-colors hover:bg-overcast-sky"
               >
                 <Pencil size={16} className="text-main-desaturated" />
                 Переименовать
@@ -92,7 +89,7 @@ export default function ItemMenu({
                 type="button"
                 role="menuitem"
                 onClick={() => openDialog("leave")}
-                className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] text-black transition-colors hover:bg-overcast-sky"
+                className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[clamp(0.8rem,1vw,0.95rem)] text-black transition-colors hover:bg-overcast-sky"
               >
                 <LogOut size={16} className="text-main-desaturated" />
                 Покинуть доску
@@ -103,7 +100,7 @@ export default function ItemMenu({
                 type="button"
                 role="menuitem"
                 onClick={() => openDialog("delete")}
-                className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] text-red-600 transition-colors hover:bg-red-50"
+                className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[clamp(0.8rem,1vw,0.95rem)] text-red-600 transition-colors hover:bg-red-50"
               >
                 <Trash2 size={16} />
                 Удалить
@@ -131,7 +128,7 @@ export default function ItemMenu({
               Вы уверены, что хотите удалить «
               <span className="font-normal">{itemTitle}</span>»?
               {kind.deleteWarning && (
-                <span className="mt-2 block text-[15px] text-gray-500">
+                <span className="mt-2 block text-[clamp(0.8rem,1vw,0.95rem)] text-gray-500">
                   {kind.deleteWarning}
                 </span>
               )}

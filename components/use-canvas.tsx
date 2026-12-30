@@ -39,7 +39,6 @@ function stroke(ctx: CanvasRenderingContext2D, line: Line, from = 0) {
 }
 
 export function useCanvas(canvasId: string, readOnly: boolean, initialObjects: CanvasObject[], initialLines: Line[]) {
-  // ---------- сцена и история ----------
   const [h, setH] = useState(() => ({
     past: [] as Scene[],
     present: { objects: initialObjects, lines: initialLines } as Scene,
@@ -60,7 +59,7 @@ export function useCanvas(canvasId: string, readOnly: boolean, initialObjects: C
   const handleRedo = useCallback(() => setH((p) => p.future.length
     ? { past: [...p.past, p.present], present: p.future[0], future: p.future.slice(1) } : p), []);
 
-  // ---------- автосохранение ----------
+
   const pending = useRef<Scene | null>(null);
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
   const [saveError, setSaveError] = useState(false);
@@ -98,9 +97,8 @@ export function useCanvas(canvasId: string, readOnly: boolean, initialObjects: C
     const t = setTimeout(flush, 1000);
     return () => clearTimeout(t);
   }, [h.present, readOnly, flush]);
-  useEffect(() => () => { void flush(); }, [flush]); // досохранить при уходе со страницы
+  useEffect(() => () => { void flush(); }, [flush]); 
 
-  // ---------- вид ----------
   const [view, setView] = useState({ x: 0, y: 0, z: 1 });
   const viewRef = useRef(view);
   useEffect(() => { viewRef.current = view; }, [view]);
@@ -124,7 +122,6 @@ export function useCanvas(canvasId: string, readOnly: boolean, initialObjects: C
     });
   }, []);
 
-  // колесо / тачпад: прокрутка двигает доску, с Ctrl масштабирует
   useEffect(() => {
     const el = stageRef.current!;
     const onWheel = (e: WheelEvent) => {
@@ -136,7 +133,6 @@ export function useCanvas(canvasId: string, readOnly: boolean, initialObjects: C
     return () => el.removeEventListener("wheel", onWheel);
   }, [zoomAt]);
 
-  // canvas всегда размером с экран, поэтому доска бесконечная и не грузит память
   const [size, setSize] = useState({ w: 0, h: 0 });
   useEffect(() => {
     const ro = new ResizeObserver(([e]) => setSize({ w: e.contentRect.width, h: e.contentRect.height }));
@@ -170,7 +166,7 @@ export function useCanvas(canvasId: string, readOnly: boolean, initialObjects: C
     return () => cancelAnimationFrame(frame);
   }, [lines, view, size]);
 
-  // ---------- инструменты ----------
+
   const [activeTool, setActiveTool] = useState<Tool>("hand");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [commentDraft, setCommentDraft] = useState<CommentDraft | null>(null);
@@ -178,7 +174,7 @@ export function useCanvas(canvasId: string, readOnly: boolean, initialObjects: C
   const [brushSize, setBrushSize] = useState(3);
   const [isPanning, setIsPanning] = useState(false);
 
-  // ---------- текст ----------
+
   const [textSettings, setTextSettings] = useState({ fontSize: 24, bold: false, italic: false, underline: false });
   const [fontSizeInput, setFontSizeInput] = useState("24");
   const [textInput, setTextInput] = useState<{ x: number; y: number; html: string; id?: string; caret?: { x: number; y: number } } | null>(null);
@@ -265,7 +261,7 @@ export function useCanvas(canvasId: string, readOnly: boolean, initialObjects: C
     setActiveTool("hand");
   }, []);
 
-  // ---------- объекты ----------
+
   const editRef = useRef(handleEditText);
   useEffect(() => { editRef.current = handleEditText; });
   const [actions] = useState<ObjectActions>(() => ({
@@ -304,7 +300,6 @@ export function useCanvas(canvasId: string, readOnly: boolean, initialObjects: C
     setActiveTool("hand");
   };
 
-  // картинку сжимаем: меньше лагов и меньше запрос в БД
   const fileInputRef = useRef<HTMLInputElement>(null);
   const handleImageButtonClick = () => fileInputRef.current?.click();
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -326,7 +321,7 @@ export function useCanvas(canvasId: string, readOnly: boolean, initialObjects: C
     });
   };
 
-  // ---------- мышь ----------
+
   const erase = (p: { x: number; y: number }, clientX: number, clientY: number) => live((s) => {
     const left = s.lines.filter((l) => !nearLine(p.x, p.y, l, 15 / viewRef.current.z + l.size / 2));
     const erasedObjects = new Set<string>();
@@ -423,7 +418,7 @@ export function useCanvas(canvasId: string, readOnly: boolean, initialObjects: C
         return;
       }
       if (!(e.ctrlKey || e.metaKey)) return;
-      if (e.code !== "KeyZ" && e.code !== "KeyY") return; // работает и в русской раскладке
+      if (e.code !== "KeyZ" && e.code !== "KeyY") return; 
       e.preventDefault();
       if (e.code === "KeyY" || e.shiftKey) handleRedo(); else handleUndo();
     };

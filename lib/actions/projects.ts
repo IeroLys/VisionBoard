@@ -182,7 +182,6 @@ export async function deleteProject(
   return { ok: true, data: deleted };
 }
 
-
 function hashInviteToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
@@ -237,16 +236,18 @@ export async function joinProjectByToken(token: string) {
     return { ok: true, data: projectFound.id };
   }
 
-  await db.insert(projectMembers).values({
-    projectId: projectFound.id,
-    userId,
-    role: projectFound.role,
-  }).onConflictDoNothing();
+  await db
+    .insert(projectMembers)
+    .values({
+      projectId: projectFound.id,
+      userId,
+      role: projectFound.role,
+    })
+    .onConflictDoNothing();
 
   revalidatePath("/");
   return { ok: true, data: projectFound.id };
 }
-
 
 export async function isProjectMember(projectId: string, userId: string) {
   const role = await getProjectRole(projectId, userId);
@@ -270,13 +271,16 @@ export async function getProjectMembers(projectId: string) {
   });
   if (!board) return { ok: false as const, error: NOT_FOUND };
 
-  return {
-    ok: true as const,
-    data: [
-      { userId: board.user.id, user: board.user, role: "owner" as const },
-      ...board.members.map(({ user, role }) => ({ userId: user.id, user, role })),
-    ],
-  };
+  const ownerId = board.user.id;
+
+  const data = [
+    { userId: ownerId, user: board.user, role: "owner" as const },
+    ...board.members
+      .filter(({ user }) => user.id !== ownerId)
+      .map(({ user, role }) => ({ userId: user.id, user, role })),
+  ];
+
+  return { ok: true as const, data };
 }
 
 export async function removeProjectMember(projectId: string, memberUserId: string) {
@@ -287,12 +291,17 @@ export async function removeProjectMember(projectId: string, memberUserId: strin
     where: and(eq(project.id, projectId), eq(project.userId, userId)),
     columns: { id: true },
   });
-  if (!board || memberUserId === userId) return { ok: false as const, error: NOT_FOUND };
+  if (!board || memberUserId === userId)
+    return { ok: false as const, error: NOT_FOUND };
 
-  await db.delete(projectMembers).where(and(
-    eq(projectMembers.projectId, projectId),
-    eq(projectMembers.userId, memberUserId),
-  ));
+  await db
+    .delete(projectMembers)
+    .where(
+      and(
+        eq(projectMembers.projectId, projectId),
+        eq(projectMembers.userId, memberUserId)
+      )
+    );
   revalidatePath("/");
   revalidatePath(`/project/${projectId}`);
   return { ok: true as const, data: memberUserId };
@@ -307,10 +316,14 @@ export async function leaveProject(projectId: string) {
     return { ok: false as const, error: NOT_FOUND };
   }
 
-  await db.delete(projectMembers).where(and(
-    eq(projectMembers.projectId, projectId),
-    eq(projectMembers.userId, userId),
-  ));
+  await db
+    .delete(projectMembers)
+    .where(
+      and(
+        eq(projectMembers.projectId, projectId),
+        eq(projectMembers.userId, userId)
+      )
+    );
   revalidatePath("/");
   revalidatePath(`/project/${projectId}`);
   return { ok: true as const, data: projectId };

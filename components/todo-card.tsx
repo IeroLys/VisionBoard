@@ -2,8 +2,8 @@
 
 import { useState } from "react"
 import { createPortal } from "react-dom"
-import { ChevronDown, ChevronUp, X, Pencil} from "lucide-react"
-import { createTask, deleteTask, setTaskCompleted, updateTask} from "@/lib/actions/tasks"
+import { ChevronDown, ChevronUp, X, Pencil } from "lucide-react"
+import { createTask, deleteTask, setTaskCompleted, updateTask } from "@/lib/actions/tasks"
 import AddTaskModal from "@/components/AddTaskModal"
 
 export type TodoTask = { id: string; title: string; completed: boolean }
@@ -29,8 +29,8 @@ export default function TodoCard({
 }: TodoProps) {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded)
   const [tasks, setTasks] = useState<TodoTask[]>(initialTasks)
-  const sortedTasks = [...tasks].sort((a, b) => Number(a.completed) - Number(b.completed));
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const sortedTasks = [...tasks].sort((a, b) => Number(a.completed) - Number(b.completed))
+  const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editValue, setEditValue] = useState("")
 
@@ -76,37 +76,37 @@ export default function TodoCard({
   }
 
   const startEdit = (task: TodoTask, e: React.SyntheticEvent) => {
-  e.stopPropagation()
-  if (readOnly) return
-  setEditingId(task.id)
-  setEditValue(task.title)
-}
+    e.stopPropagation()
+    if (readOnly) return
+    setEditingId(task.id)
+    setEditValue(task.title)
+  }
 
-const cancelEdit = () => {
-  setEditingId(null)
-  setEditValue("")
-}
+  const cancelEdit = () => {
+    setEditingId(null)
+    setEditValue("")
+  }
 
-const saveEdit = async (task: TodoTask) => {
-  const title = editValue.trim()
-  if (!title || title === task.title) {
+  const saveEdit = async (task: TodoTask) => {
+    const title = editValue.trim()
+    if (!title || title === task.title) {
+      cancelEdit()
+      return
+    }
+    const prevTitle = task.title
+    setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, title } : t)))
     cancelEdit()
-    return
+    const result = await updateTask(task.id, title)
+    if (!result.ok) {
+      setTasks((prev) =>
+        prev.map((t) => (t.id === task.id ? { ...t, title: prevTitle } : t))
+      )
+    }
   }
-  const prevTitle = task.title
-  setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, title } : t)))
-  cancelEdit()
-  const result = await updateTask(task.id, title)
-  if (!result.ok) {
-    setTasks((prev) =>
-      prev.map((t) => (t.id === task.id ? { ...t, title: prevTitle } : t))
-    )
-  }
-}
 
   const progressBar = (
     <div
-      className={`w-full overflow-hidden rounded-full bg-[#9FCEFF] ${isCanvasPage ? "h-6" : "h-8"}`}
+      className={`w-full overflow-hidden rounded-full bg-[#9FCEFF] ${isCanvasPage ? "h-[clamp(1rem,1.8vh,1.5rem)]" : "h-[clamp(1.25rem,2.2vh,2rem)]"}`}
     >
       {completedCounter > 0 && (
         <div
@@ -117,36 +117,29 @@ const saveEdit = async (task: TodoTask) => {
     </div>
   )
 
-
   const listClasses = isCanvasPage
-    ? "flex flex-col gap-3 px-2 flex-1 overflow-y-auto h-full" // <-- h-full
-    : "flex flex-col gap-1 px-2 max-h-[180px] overflow-y-auto scrollbar-hide rounded-[15px]"
-
+    ? "flex flex-col gap-3 px-2 flex-1 overflow-y-auto h-full"
+    : "flex flex-col gap-1 px-2 max-h-[clamp(120px,18vh,180px)] overflow-y-auto scrollbar-hide rounded-[15px]"
 
   const itemClasses = isCanvasPage
-    ? "flex items-center gap-3 h-[48px] shrink-0 rounded-md px-2 transition-colors hover:bg-gray-100"
-    : "flex items-center gap-3 h-[40px] shrink-0 rounded-md px-2 transition-colors hover:bg-gray-100"
-
+    ? "flex items-center gap-3 h-[clamp(2.25rem,4vh,3rem)] shrink-0 rounded-md px-2 transition-colors hover:bg-gray-100"
+    : "flex items-center gap-3 h-[clamp(2rem,3.5vh,2.5rem)] shrink-0 rounded-md px-2 transition-colors hover:bg-gray-100"
 
   const textClasses = isCanvasPage
-    ? "flex-1 text-[20px] font-['Inter']"
-    : "flex-1 text-[18px]"
+    ? "flex-1 text-[clamp(1rem,1.35vw,1.25rem)] font-['Inter']"
+    : "flex-1 text-[clamp(0.95rem,1.2vw,1.125rem)]"
 
   return (
     <>
       <div
-        className={`flex flex-col rounded-[15px] bg-white shadow-sm ${isCanvasPage ? "h-full p-4" : "p-4"}`}
+        className={`flex flex-col rounded-[15px] bg-white shadow-sm ${isCanvasPage ? "h-full p-[clamp(0.75rem,1.2vw,1rem)]" : "p-[clamp(0.75rem,1.2vw,1rem)]"}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div
           className={`mb-2 flex shrink-0 items-center bg-white ${hideToggle ? "justify-center" : "justify-between"}`}
         >
           <label
-            className={
-              isCanvasPage
-                ? "font-['Inter'] text-[28px]"
-                : "font-['Inter'] text-[28px]"
-            }
+            className="font-['Inter'] text-[clamp(1.25rem,1.8vw,1.75rem)]"
             style={{ color: "#000000" }}
           >
             To do
@@ -157,8 +150,8 @@ const saveEdit = async (task: TodoTask) => {
                 e.stopPropagation()
                 setIsExpanded(!isExpanded)
               }}
-              aria-label={isExpanded ? "Свернуть" : "Развернуть"} 
-              className="rounded-full bg-[9FCEFF] p-3 shadow-sm transition-colors hover:bg-[#7cb2eb]"
+              aria-label={isExpanded ? "Свернуть" : "Развернуть"}
+              className="rounded-full bg-[#9FCEFF] p-3 shadow-sm transition-colors hover:bg-[#7cb2eb]"
             >
               {isExpanded ? (
                 <ChevronDown size={20} style={{ color: "#000000" }} />
@@ -177,7 +170,7 @@ const saveEdit = async (task: TodoTask) => {
                   e.stopPropagation()
                   setIsModalOpen(true)
                 }}
-                className={`mb-3 shrink-0 rounded-[15px] bg-[#9FCEFF] p-3 text-[18px] transition-colors hover:bg-[#7cb2eb]`}
+                className="mb-3 shrink-0 rounded-[15px] bg-[#9FCEFF] p-3 text-[clamp(0.95rem,1.2vw,1.125rem)] transition-colors hover:bg-[#7cb2eb]"
                 style={{ color: "#000000" }}
               >
                 Добавить задачу
@@ -266,7 +259,10 @@ const saveEdit = async (task: TodoTask) => {
             className={`px-2 pt-2 pb-0 text-center ${isCanvasPage ? "mt-auto shrink-0 pt-3" : "mt-2"}`}
           >
             {progressBar}
-            <p className="mt-2 text-[18px]" style={{ color: "#000000" }}>
+            <p
+              className="mt-2 text-[clamp(0.95rem,1.2vw,1.125rem)]"
+              style={{ color: "#000000" }}
+            >
               {completedCounter} из {taskCounter}
             </p>
           </div>

@@ -26,7 +26,7 @@ export default function AuthField({
     <div>
       <label
         htmlFor={name}
-        className="mb-1.5 ml-2 block font-['Inter'] text-[20px] font-light text-black"
+        className="mb-1.5 ml-2 block font-['Inter'] text-[clamp(1rem,1.4vw,1.35rem)] font-light text-black"
       >
         {label}
       </label>
@@ -38,7 +38,7 @@ export default function AuthField({
           autoComplete={autoComplete}
           aria-invalid={!!error}
           aria-describedby={error ? `${name}-error` : undefined}
-          className={`w-full rounded-[20px] border border-main-desaturated bg-[#E3F0FF] px-4 py-3 text-gray-700 transition-all focus:border-transparent focus:ring-2 focus:ring-main focus:outline-none ${
+          className={`w-full rounded-[clamp(14px,1.5vw,20px)] border border-main-desaturated bg-[#E3F0FF] px-[clamp(0.75rem,1.2vw,1.1rem)] py-[clamp(0.5rem,1vh,0.8rem)] text-[clamp(0.95rem,1.2vw,1.15rem)] text-gray-700 transition-all focus:border-transparent focus:ring-2 focus:ring-main focus:outline-none ${
             isPassword ? "pr-12" : ""
           }`}
         />
@@ -57,7 +57,7 @@ export default function AuthField({
       {error && (
         <p
           id={`${name}-error`}
-          className="mt-1.5 ml-2 font-['Inter'] text-[18px] text-red-500"
+          className="mt-1.5 ml-2 font-['Inter'] text-[clamp(0.85rem,1.1vw,1.1rem)] text-red-500"
         >
           {error}
         </p>

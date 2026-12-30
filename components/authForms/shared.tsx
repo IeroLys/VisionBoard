@@ -19,7 +19,6 @@ export function validateRequired(value: string) {
   if (!value) return REQUIRED
 }
 
-// Drops undefined entries so an empty object means "no errors".
 export function compactErrors<T extends string>(errors: FieldErrors<T>) {
   return Object.fromEntries(
     Object.entries(errors).filter(([, v]) => v)
@@ -51,7 +50,7 @@ export function FormError({ message }: { message?: string }) {
   return (
     <div
       role="alert"
-      className="rounded-[20px] border border-red-200 bg-red-50 px-4 py-3 text-center font-['Inter'] text-[16px] text-red-600"
+      className="rounded-[clamp(14px,1.5vw,20px)] border border-red-200 bg-red-50 px-[clamp(0.75rem,1.2vw,1rem)] py-[clamp(0.5rem,1vh,0.75rem)] text-center font-['Inter'] text-[clamp(0.85rem,1.05vw,1rem)] text-red-600"
     >
       {message}
     </div>
@@ -71,7 +70,7 @@ export function SubmitButton({
     <button
       type="submit"
       disabled={isLoading}
-      className={`mt-4 w-full rounded-[20px] py-4 text-[25px] font-normal text-white transition-colors duration-200 ${
+      className={`mt-[clamp(0.75rem,1.8vh,1rem)] w-full rounded-[clamp(14px,1.5vw,20px)] py-[clamp(0.65rem,1.4vh,1rem)] text-[clamp(1.1rem,1.6vw,1.55rem)] font-normal text-white transition-colors duration-200 ${
         isLoading
           ? "cursor-not-allowed bg-gray-400"
           : "bg-[#6B78E5] hover:bg-[#5A67D8]"
