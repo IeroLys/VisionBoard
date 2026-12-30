@@ -54,11 +54,9 @@ export default function InviteRegisterForm({ inviteToken }: { inviteToken?: stri
     <form onSubmit={handleSubmit} className="flex flex-col gap-4 text-left">
       
       <div>
-        {/* ✅ ДОБАВЛЕНО: htmlFor */}
         <label htmlFor="name" className="block text-[20px] text-black font-['Inter'] font-light mb-1 ml-2">
           Введите имя:
         </label>
-        {/* ✅ ДОБАВЛЕНО: id */}
         <input
           id="name"
           type="text"
@@ -93,7 +91,6 @@ export default function InviteRegisterForm({ inviteToken }: { inviteToken?: stri
             onChange={(e) => { setPassword(e.target.value); setError(""); }}
             className="w-full text-black px-4 py-3 pr-12 bg-white rounded-[20px] border-2 border-main focus:outline-none focus:ring-2 focus:ring-main focus:border-transparent transition-all"
           />
-          {/* ✅ ДОБАВЛЕНО: aria-label для стабильности тестов */}
           <button
             type="button"
             onClick={() => setShowPassword(!showPassword)}

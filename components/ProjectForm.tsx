@@ -92,7 +92,6 @@ export default function ProjectForm({
   return (
     <div className="flex min-h-screen flex-col items-center bg-gray-50 px-4 py-12">
       <div className="flex w-full max-w-275 flex-col gap-6">
-        {/* ШАПКА */}
         <div className="flex w-full items-center justify-between gap-4 rounded-[20px] bg-overcast-sky p-6 md:p-8">
           <div className="flex min-w-0 flex-col gap-1">
             <h1 className="truncate font-['Inter'] text-[30px] leading-tight font-normal tracking-tight text-main-desaturated md:text-[34px]">
@@ -139,7 +138,6 @@ export default function ProjectForm({
           </div>
         </div>
 
-        {/* ОПИСАНИЕ */}
         <ProjectDescription
           initialDescription={description}
           readOnly={!canEdit}
@@ -149,7 +147,6 @@ export default function ProjectForm({
           }}
         />
 
-        {/* ХОЛСТЫ */}
         <div className="flex min-h-125 w-full flex-col justify-center rounded-[20px] border border-main bg-white p-8">
           {canvs.length === 0 ? (
             <div className="flex flex-col items-center justify-center">
@@ -190,7 +187,6 @@ export default function ProjectForm({
             onClick={() => router.push(`/canvas/${canvas.id}`)}
             className="relative flex h-130 w-full cursor-pointer flex-col rounded-[15px] bg-overcast-sky p-4 transition-transform duration-200 hover:scale-[1.02]"
           >
-            {/* Название */}
             <div className="mb-2 flex items-start justify-between gap-2">
               <span className="block overflow-hidden font-['Inter'] text-[26px] font-light text-ellipsis whitespace-nowrap text-black">
                 {canvas.title}
@@ -215,9 +211,7 @@ export default function ProjectForm({
               )}
             </div>
 
-            {/* Контейнер для превью и TodoCard */}
             <div className="relative flex-1">
-              {/* Превью - занимает всё пространство от названия до низа */}
               <div
                 className="absolute inset-0 overflow-hidden rounded-[10px] bg-white"
                 style={{
@@ -302,7 +296,6 @@ export default function ProjectForm({
         </div>
       </div>
 
-      {/* МОДАЛКИ */}
       {isModalOpen && (
         <CreateCanvasModal
           onClose={() => setIsModalOpen(false)}

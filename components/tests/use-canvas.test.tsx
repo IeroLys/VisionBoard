@@ -4,7 +4,6 @@ import { useEffect } from 'react';
 import { useCanvas, CanvasStage, type Line } from '../use-canvas';
 import type { CanvasObject, TextObjectType } from '../canvasObjectTypes/types';
 
-// --- 1. Моки внешних зависимостей ---
 vi.mock('@/lib/actions/canvases', () => ({
   saveCanvasData: vi.fn().mockResolvedValue({ ok: true }),
   renameCanvas: vi.fn().mockResolvedValue({ ok: true }),
@@ -24,7 +23,6 @@ vi.mock('dompurify', () => ({
   },
 }));
 
-// --- 2. Глобальные моки (строго типизированные) ---
 class ResizeObserverMock implements Pick<ResizeObserver, 'observe' | 'unobserve' | 'disconnect'> {
   constructor(callback: ResizeObserverCallback) {
     const mockEntry = {
@@ -33,7 +31,6 @@ class ResizeObserverMock implements Pick<ResizeObserver, 'observe' | 'unobserve'
       } as DOMRectReadOnly,
     } as ResizeObserverEntry;
     
-    // Синхронный вызов имитирует поведение реального браузера при монтировании
     callback([mockEntry], this as unknown as ResizeObserver);
   }
   observe = vi.fn();
@@ -55,7 +52,6 @@ const mockGetBoundingClientRect = vi.fn(() => ({
 }));
 Element.prototype.getBoundingClientRect = mockGetBoundingClientRect;
 
-// --- 3. Настройки окружения для каждого теста ---
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal('crypto', {
@@ -69,7 +65,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-// --- 4. Тестовый компонент-обертка ---
 function TestHarness({ 
   objects, 
   lines, 
@@ -83,21 +78,17 @@ function TestHarness({
 }) {
   const api = useCanvas('test-canvas-id', readOnly, objects, lines);
   
-  // ✅ Безопасная передача API наружу через useEffect (удовлетворяет react-hooks/globals)
   useEffect(() => {
     onApiReady(api);
   }, [api, onApiReady]);
 
   return (
-    // eslint-disable-next-line react-hooks/refs -- Требуется в тестовой обертке для привязки внутренних ref хука к DOM
     <div data-testid="viewport" ref={api.viewportRef}>
-      {/* eslint-disable-next-line react-hooks/refs -- Требуется для передачи API (содержащего ref) в компонент сцены */}
       <CanvasStage {...api} />
     </div>
   );
 }
 
-// --- 5. Сами тесты ---
 describe('useCanvas & CanvasStage', () => {
   const initialObjects: CanvasObject[] = [
     { id: 'obj-1', type: 'testRectangle', x: 0, y: 0, width: 100, height: 100, color: 'blue' }
@@ -269,8 +260,6 @@ describe('useCanvas & CanvasStage', () => {
 
   expect(saveCanvasData).not.toHaveBeenCalled();
 
-  // advanceTimersByTime запускает flush синхронно,
-  // а act(async) дожидается микротасков (Promise.then → saveCanvasData)
   await act(async () => {
     vi.advanceTimersByTime(1000);
   });
@@ -314,7 +303,6 @@ describe('useCanvas & CanvasStage', () => {
       />
     );
 
-    // 1. Делаем изменение
     act(() => {
       currentApi!.commit((s) => ({
         ...s,
@@ -323,13 +311,11 @@ describe('useCanvas & CanvasStage', () => {
     });
     expect(currentApi!.objects).toHaveLength(2);
 
-    // 2. Симулируем нажатие Ctrl+Z (Undo)
     act(() => {
       fireEvent.keyDown(window, { code: 'KeyZ', ctrlKey: true, metaKey: false });
     });
     expect(currentApi!.objects).toHaveLength(1);
 
-    // 3. Симулируем нажатие Ctrl+Y (Redo)
     act(() => {
       fireEvent.keyDown(window, { code: 'KeyY', ctrlKey: true, metaKey: false });
     });
@@ -354,7 +340,6 @@ describe('useCanvas & CanvasStage', () => {
     expect(currentApi!.brushColor).toBe('#FF0000');
     expect(currentApi!.brushSize).toBe(5);
 
-    // Имитируем начало рисования (проверяем, что ошибка не возникает)
     const viewport = screen.getByTestId('viewport');
     act(() => {
       fireEvent.mouseDown(viewport, { button: 0, clientX: 100, clientY: 100 });
@@ -362,7 +347,6 @@ describe('useCanvas & CanvasStage', () => {
       fireEvent.mouseUp(viewport);
     });
     
-    // После рисования инструмент должен остаться тем же
     expect(currentApi!.activeTool).toBe('pen');
   });
 

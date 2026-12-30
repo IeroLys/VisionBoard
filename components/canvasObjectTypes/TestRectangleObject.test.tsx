@@ -1,10 +1,9 @@
 import { render } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
-import TestRectangleObject from './TestRectangleObject'; // Проверьте путь к компоненту
-import type { ShapeObjectType } from './types'; // Проверьте путь к типам
+import TestRectangleObject from './TestRectangleObject'; 
+import type { ShapeObjectType } from './types'; 
 
 describe('Компонент TestRectangleObject', () => {
-  // Базовый мок-объект для тестов
   const mockRectObj: ShapeObjectType = {
     id: 'rect-123',
     type: 'testRectangle',
@@ -22,7 +21,6 @@ describe('Компонент TestRectangleObject', () => {
 
     expect(rectDiv).toBeInTheDocument();
     
-    // Проверяем статические и динамические стили
     expect(rectDiv).toHaveStyle({
       width: '100%',
       height: '100%',
@@ -31,7 +29,6 @@ describe('Компонент TestRectangleObject', () => {
       userSelect: 'none',
     });
     
-    // Для transform используем toContain, так как это самый надёжный способ в Happy-DOM/JSDOM
     expect(rectDiv.style.transform).toContain('rotate(45deg)');
   });
 
@@ -58,7 +55,6 @@ describe('Компонент TestRectangleObject', () => {
     const { container } = render(<TestRectangleObject obj={objWithoutRotation} />);
     const rectDiv = container.firstChild as HTMLElement;
 
-    // Если rotation undefined, свойство transform не должно содержать 'rotate'
     expect(rectDiv.style.transform).not.toContain('rotate');
   });
 
@@ -71,7 +67,6 @@ describe('Компонент TestRectangleObject', () => {
     const { container } = render(<TestRectangleObject obj={objWithZeroRotation} />);
     const rectDiv = container.firstChild as HTMLElement;
 
-    // 0 — это валидное значение, оно должно примениться
     expect(rectDiv.style.transform).toContain('rotate(0deg)');
   });
 });

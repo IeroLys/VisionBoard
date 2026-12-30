@@ -38,14 +38,12 @@ describe('Компонент ItemMenu', () => {
     
     const button = screen.getByRole('button', { name: 'Действия: Тестовый проект' });
     
-    // Открываем
     fireEvent.click(button);
     expect(button).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('menu')).toBeInTheDocument();
     expect(screen.getByText('Переименовать')).toBeInTheDocument();
     expect(screen.getByText('Удалить')).toBeInTheDocument();
     
-    // Закрываем
     fireEvent.click(button);
     expect(button).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
@@ -58,7 +56,6 @@ describe('Компонент ItemMenu', () => {
     fireEvent.click(button);
     expect(screen.getByRole('menu')).toBeInTheDocument();
     
-    // Клик по body (имитация клика вне компонента)
     fireEvent.mouseDown(document.body);
     
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
@@ -87,14 +84,12 @@ describe('Компонент ItemMenu', () => {
     
     const button = screen.getByRole('button', { name: 'Действия: Тестовый проект' });
     
-    // Клик по кнопке должен быть остановлен внутри ItemMenu и не дойти до родителя
     fireEvent.click(button);
     
     expect(onParentClick).not.toHaveBeenCalled();
   });
 
     it('не рендерит кнопку "Переименовать", если onRename не передан', () => {
-    // Создаем новый объект пропсов, явно исключая onRename, без создания лишних переменных
     const propsWithoutRename = Object.fromEntries(
       Object.entries(defaultProps).filter(([key]) => key !== 'onRename')
     ) as typeof defaultProps;
@@ -114,14 +109,11 @@ describe('Компонент ItemMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Действия: Тестовый проект' }));
     fireEvent.click(screen.getByText('Переименовать'));
     
-    // Меню закрылось
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     
-    // Диалог открылся с правильными пропсами
     expect(screen.getByText('Переименование проекта')).toBeInTheDocument();
     expect(screen.getByLabelText('Новое название проекта:')).toBeInTheDocument();
     
-    // Проверяем, что initialValue передан корректно (через value инпута)
     const input = screen.getByRole('textbox');
     expect(input).toHaveValue('Тестовый проект');
   });
@@ -132,14 +124,10 @@ describe('Компонент ItemMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Действия: Тестовый проект' }));
     fireEvent.click(screen.getByText('Удалить'));
     
-    // Меню закрылось
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     
-    // Диалог открылся с правильными пропсами
     expect(screen.getByText('Удалить проект?')).toBeInTheDocument();
     
-    // ИСПРАВЛЕНО: Находим сам диалог и проверяем его текстовое содержимое. 
-    // Это надежно работает, даже если текст разбит тегами <span> на части.
     const dialog = screen.getByRole('dialog', { name: 'Удалить проект?' });
     expect(dialog).toHaveTextContent('Вы уверены, что хотите удалить «Тестовый проект»?');
     expect(dialog).toHaveTextContent('Все данные будут потеряны');
@@ -148,19 +136,15 @@ describe('Компонент ItemMenu', () => {
   it('корректно обрабатывает закрытие диалога (возврат в исходное состояние)', async () => {
     render(<ItemMenu {...defaultProps} />);
     
-    // Открываем диалог удаления
     fireEvent.click(screen.getByRole('button', { name: 'Действия: Тестовый проект' }));
     fireEvent.click(screen.getByText('Удалить'));
     
-    // Находим кнопку "Отмена" внутри ConfirmDialog и нажимаем её
     const cancelButton = screen.getByRole('button', { name: 'Отмена' });
     fireEvent.click(cancelButton);
     
-    // Диалог закрылся, меню тоже закрыто (оно закрылось при открытии диалога)
     expect(screen.queryByText('Удалить проект?')).not.toBeInTheDocument();
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     
-    // Можем снова открыть меню
     fireEvent.click(screen.getByRole('button', { name: 'Действия: Тестовый проект' }));
     expect(screen.getByRole('menu')).toBeInTheDocument();
   });

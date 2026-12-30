@@ -13,7 +13,6 @@ import {
   UNAUTHORIZED,
 } from "./result"
 
-/** Returns the canvas's projectId if the user may edit its project. */
 async function editableCanvasProjectId(userId: string, canvasId: string) {
   const rows = await db
     .select({ projectId: canvas.projectId })
@@ -27,7 +26,6 @@ async function editableCanvasProjectId(userId: string, canvasId: string) {
     : null
 }
 
-/** Returns the task with its projectId if the user may edit its project. */
 async function editableTask(userId: string, taskId: string) {
   const rows = await db
     .select({ task, projectId: project.id })

@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import InviteAuthForm from '../InviteAuthForm';
 
-// 1. Мокаем next/navigation
 const mockPush = vi.fn();
 const mockRefresh = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -13,7 +12,6 @@ vi.mock('next/navigation', () => ({
   }),
 }));
 
-// 2. Мокаем authClient
 const mockSignInEmail = vi.fn();
 vi.mock('@/lib/auth-client', () => ({
   authClient: {
@@ -26,7 +24,6 @@ vi.mock('@/lib/auth-client', () => ({
 describe('Компонент InviteAuthForm', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // По умолчанию — успешный вход
     mockSignInEmail.mockResolvedValue({ error: null });
   });
 
@@ -37,7 +34,6 @@ describe('Компонент InviteAuthForm', () => {
     expect(screen.getByText('Введите пароль:')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Присоединиться' })).toBeInTheDocument();
     
-    // Изначально нет ошибок
     expect(screen.queryByText(/Пожалуйста, заполните/)).not.toBeInTheDocument();
   });
 
@@ -48,7 +44,6 @@ describe('Компонент InviteAuthForm', () => {
     await user.click(screen.getByRole('button', { name: 'Присоединиться' }));
 
     expect(screen.getByText('Пожалуйста, заполните все поля')).toBeInTheDocument();
-    // authClient не должен вызываться
     expect(mockSignInEmail).not.toHaveBeenCalled();
   });
 
@@ -56,11 +51,9 @@ describe('Компонент InviteAuthForm', () => {
     const user = userEvent.setup();
     render(<InviteAuthForm />);
 
-    // Сначала вызываем ошибку
     await user.click(screen.getByRole('button', { name: 'Присоединиться' }));
     expect(screen.getByText('Пожалуйста, заполните все поля')).toBeInTheDocument();
 
-    // Вводим email — ошибка должна исчезнуть
     await user.type(screen.getByLabelText('Введите email:'), 'test@example.com');
     expect(screen.queryByText('Пожалуйста, заполните все поля')).not.toBeInTheDocument();
   });
@@ -131,14 +124,13 @@ describe('Компонент InviteAuthForm', () => {
       expect(screen.getByText('Неверный email или пароль')).toBeInTheDocument();
     });
 
-    // Редиректа не должно быть
     expect(mockPush).not.toHaveBeenCalled();
   });
 
   it('использует fallback-сообщение, если error.message отсутствует', async () => {
     const user = userEvent.setup();
     mockSignInEmail.mockResolvedValue({
-      error: { code: 'UNKNOWN' }, // нет message
+      error: { code: 'UNKNOWN' }, 
     });
 
     render(<InviteAuthForm />);
@@ -185,7 +177,6 @@ describe('Компонент InviteAuthForm', () => {
   it('блокирует кнопку и показывает "Вход..." во время отправки', async () => {
     const user = userEvent.setup();
     
-    // Имитируем медленный ответ сервера
     let resolveSignIn: (value: { error: null }) => void;
     mockSignInEmail.mockImplementation(
       () => new Promise((resolve) => { resolveSignIn = resolve; })
@@ -197,16 +188,13 @@ describe('Компонент InviteAuthForm', () => {
     await user.type(screen.getByLabelText('Введите пароль:'), 'password123');
     await user.click(screen.getByRole('button', { name: 'Присоединиться' }));
 
-    // Кнопка должна быть заблокирована и показать "Вход..."
     await waitFor(() => {
       const button = screen.getByRole('button', { name: 'Вход...' });
       expect(button).toBeDisabled();
     });
 
-    // Завершаем "запрос"
     resolveSignIn!({ error: null });
 
-    // После завершения кнопка снова активна
     await waitFor(() => {
       const button = screen.getByRole('button', { name: 'Присоединиться' });
       expect(button).not.toBeDisabled();
@@ -223,7 +211,6 @@ describe('Компонент InviteAuthForm', () => {
     await user.type(screen.getByLabelText('Введите пароль:'), 'password123');
     await user.click(screen.getByRole('button', { name: 'Присоединиться' }));
 
-    // После ошибки кнопка должна снова быть активной
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Присоединиться' })).not.toBeDisabled();
     });

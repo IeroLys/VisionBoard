@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import InviteJoinButton from '../InviteJoinButton';
 
-// 1. Мокаем серверное действие
 const mockJoinProjectByToken = vi.fn();
 vi.mock('@/lib/actions/projects', () => ({
   joinProjectByToken: (...args: unknown[]) => mockJoinProjectByToken(...args),
@@ -12,7 +11,6 @@ vi.mock('@/lib/actions/projects', () => ({
 describe('Компонент InviteJoinButton', () => {
   const testToken = 'my-secret-token-123';
 
-  // Сохраняем оригинальный window.location и восстанавливаем его после тестов
   const originalLocation = window.location;
 
   beforeAll(() => {
@@ -31,7 +29,7 @@ describe('Компонент InviteJoinButton', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    window.location.href = ''; // Сбрасываем href перед каждым тестом
+    window.location.href = ''; 
   });
 
   it('корректно рендерит кнопку в начальном состоянии', () => {
@@ -55,10 +53,8 @@ describe('Компонент InviteJoinButton', () => {
       expect(mockJoinProjectByToken).toHaveBeenCalledWith(testToken);
     });
 
-    // Проверяем, что редирект сработал
     expect(window.location.href).toBe('/project/project-abc-999');
     
-    // Кнопка должна снова стать активной после завершения
     expect(screen.getByRole('button', { name: 'Присоединиться' })).not.toBeDisabled();
   });
 
@@ -77,13 +73,11 @@ describe('Компонент InviteJoinButton', () => {
       expect(screen.getByText('Токен истек или недействителен')).toBeInTheDocument();
     });
 
-    // Кнопка разблокируется после ошибки
     expect(screen.getByRole('button', { name: 'Присоединиться' })).not.toBeDisabled();
   });
 
   it('показывает fallback-ошибку, если result.ok === true, но data отсутствует', async () => {
     const user = userEvent.setup();
-    // Имитируем странное поведение сервера: ok=true, но data нет
     mockJoinProjectByToken.mockResolvedValue({ ok: true }); 
 
     render(<InviteJoinButton token={testToken} />);
@@ -107,14 +101,12 @@ describe('Компонент InviteJoinButton', () => {
       expect(screen.getByText('Ошибка при присоединении')).toBeInTheDocument();
     });
 
-    // Кнопка разблокируется даже после исключения (благодаря finally)
     expect(screen.getByRole('button', { name: 'Присоединиться' })).not.toBeDisabled();
   });
 
   it('блокирует кнопку и меняет текст во время выполнения запроса', async () => {
     const user = userEvent.setup();
     
-    // Создаем управляемый Promise, чтобы контролировать время ответа
     let resolveRequest: (value: unknown) => void;
     mockJoinProjectByToken.mockImplementation(
       () => new Promise((resolve) => { resolveRequest = resolve; })
@@ -124,15 +116,12 @@ describe('Компонент InviteJoinButton', () => {
 
     await user.click(screen.getByRole('button', { name: 'Присоединиться' }));
 
-    // Проверяем состояние pending
     const button = screen.getByRole('button', { name: 'Присоединение...' });
     expect(button).toBeDisabled();
     expect(screen.queryByText(/Ошибка/)).not.toBeInTheDocument();
 
-    // Завершаем запрос
     resolveRequest!({ ok: true, data: 'proj-1' });
 
-    // Проверяем, что состояние вернулось в норму
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Присоединиться' })).not.toBeDisabled();
     });
@@ -141,7 +130,6 @@ describe('Компонент InviteJoinButton', () => {
   it('очищает предыдущую ошибку при повторной попытке', async () => {
     const user = userEvent.setup();
     
-    // Первый запрос с ошибкой
     mockJoinProjectByToken.mockResolvedValueOnce({ ok: false, error: 'Ошибка 1' });
     render(<InviteJoinButton token={testToken} />);
     await user.click(screen.getByRole('button', { name: 'Присоединиться' }));
@@ -150,7 +138,6 @@ describe('Компонент InviteJoinButton', () => {
       expect(screen.getByText('Ошибка 1')).toBeInTheDocument();
     });
 
-    // Второй запрос успешный
     mockJoinProjectByToken.mockResolvedValueOnce({ ok: true, data: 'proj-2' });
     await user.click(screen.getByRole('button', { name: 'Присоединиться' }));
 

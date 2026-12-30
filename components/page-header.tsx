@@ -20,7 +20,6 @@ export default function PageHeader({
           {title}
         </h1>
         
-        {/* ИСПРАВЛЕНО: Добавлен рендеринг subtitle */}
         {subtitle && (
           <div className="text-gray-600 text-[16px] font-['Inter'] font-light leading-snug">
             {subtitle}
@@ -28,14 +27,11 @@ export default function PageHeader({
         )}
       </div>
 
-      {/* Правая часть: Иконки и действия */}
       <div className="flex items-center gap-3 shrink-0">
-        {/* Если переданы кастомные actions, рендерим их, иначе стандартные иконки */}
         {actions ? (
           actions
         ) : (
           <>
-            {/* Иконка Участники */}
             <button
               aria-label="Участники"
               title="Участники"
@@ -44,7 +40,6 @@ export default function PageHeader({
               <Users size={38} />
             </button>
 
-            {/* Иконка Домой */}
             <Link
               href={homeHref}
               aria-label="На главную"

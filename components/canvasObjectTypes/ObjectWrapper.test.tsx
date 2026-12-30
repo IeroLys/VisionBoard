@@ -1,9 +1,8 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import ObjectWrapper, { type ObjectActions } from './ObjectWrapper'; // Укажите правильный путь
-import type { CanvasObject } from './types'; // Укажите правильный путь
+import ObjectWrapper, { type ObjectActions } from './ObjectWrapper'; 
+import type { CanvasObject } from './types'; 
 
-// 1. Мокаем дочерние компоненты, чтобы тестировать только логику обёртки и SVG
 vi.mock('./ImageObject', () => ({
   default: () => <div data-testid="mock-image-object">Image Rendered</div>,
 }));
@@ -81,7 +80,6 @@ describe('Компонент ObjectWrapper', () => {
       <ObjectWrapper obj={triangleObj} isSelected={false} actions={mockActions} />
     );
     expect(triangleContainer.querySelector('polygon')).toBeInTheDocument();
-    // Проверка fallback цвета по умолчанию
     expect(triangleContainer.querySelector('svg')).toHaveAttribute('fill', '#6B78E5');
   });
 
@@ -97,7 +95,6 @@ describe('Компонент ObjectWrapper', () => {
     );
     expect(textContainer.querySelector('[data-testid="mock-text-object"]')).toBeInTheDocument();
     
-    // Текст должен иметь width/height: max-content
     const textWrapper = textContainer.firstChild as HTMLElement;
     expect(textWrapper).toHaveStyle({ width: 'max-content', height: 'max-content' });
   });
@@ -134,17 +131,15 @@ describe('Компонент ObjectWrapper', () => {
     const deleteBtn = screen.getByLabelText('Удалить');
     fireEvent.click(deleteBtn);
     
-    // Главное: действие удаления должно быть вызвано с правильным ID
     expect(mockActions.remove).toHaveBeenCalledWith('obj-1');
   });
 
   it('вызывает actions.start с режимом "move" при нажатии на обёртку (ЛКМ)', () => {
     const { container } = render(<ObjectWrapper obj={baseShapeObj} isSelected={true} actions={mockActions} />);
     
-    // container.firstChild - это самый внешний div-обёртка объекта
     const wrapper = container.firstChild as HTMLElement;
 
-    fireEvent.mouseDown(wrapper, { button: 0 }); // 0 = Левая кнопка мыши
+    fireEvent.mouseDown(wrapper, { button: 0 }); 
     
     expect(mockActions.start).toHaveBeenCalledWith(expect.any(Object), 'obj-1', 'move');
   });
@@ -153,7 +148,7 @@ describe('Компонент ObjectWrapper', () => {
     render(<ObjectWrapper obj={baseShapeObj} isSelected={true} actions={mockActions} />);
     const wrapper = document.querySelector('div[style*="position: absolute"]');
 
-    fireEvent.mouseDown(wrapper!, { button: 1 }); // 1 = средняя кнопка (колесико)
+    fireEvent.mouseDown(wrapper!, { button: 1 }); 
     expect(mockActions.start).not.toHaveBeenCalled();
   });
 

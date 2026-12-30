@@ -1,11 +1,7 @@
-// test/setup.ts
-
-// ✅ ЭТА СТРОКА РЕШАЕТ ПРОБЛЕМУ: Глобально добавляет матчеры toBeInTheDocument, toBeDisabled и т.д.
 import '@testing-library/jest-dom/vitest';
 
 import { vi } from 'vitest';
 
-// 1. Мок ResizeObserver как класс (поддерживает оператор 'new')
 class ResizeObserverMock {
   constructor(callback: ResizeObserverCallback) {
     const mockEntry = {
@@ -22,7 +18,6 @@ class ResizeObserverMock {
 }
 vi.stubGlobal('ResizeObserver', ResizeObserverMock);
 
-// 2. Мок getBoundingClientRect для корректной работы расчетов координат
 const mockGetBoundingClientRect = vi.fn(() => ({
   width: 800,
   height: 600,

@@ -1,16 +1,12 @@
 import { render } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import TextObject from './TextObject'; // Проверьте путь
-import type { TextObjectType } from './types'; // Проверьте путь
+import TextObject from './TextObject'; 
+import type { TextObjectType } from './types'; 
 
-// ✅ МОКАЕМ DOMPurify для стабильности тестов в happy-dom
 vi.mock('dompurify', () => ({
   default: {
     sanitize: (html: string) => {
-      // Простая имитация санитизации для тестов:
-      // 1. Удаляем теги script
       let clean = html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
-      // 2. Удаляем опасные атрибуты (например, onclick)
       clean = clean.replace(/\s+on\w+\s*=\s*["'][^"']*["']/gi, '');
       return clean;
     },
@@ -124,7 +120,6 @@ describe('Компонент TextObject', () => {
     const { container } = render(<TextObject obj={attrObj} />);
     const textDiv = container.firstChild as HTMLElement;
 
-    // onclick должен быть удалён, а span и style остаться
     expect(textDiv.innerHTML).not.toContain('onclick');
     expect(textDiv.innerHTML).toContain('<span');
     expect(textDiv.innerHTML).toContain('style="color:red;"');

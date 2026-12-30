@@ -9,7 +9,6 @@ export default function ProjectDescription({
   readOnly = false,
 }: {
   initialDescription?: string
-  /** Persists the description. Return an error message to roll back. */
   onSave?: (description: string) => Promise<string | void>
   readOnly?: boolean
 }) {
@@ -23,7 +22,6 @@ export default function ProjectDescription({
   const handleSave = async () => {
     const previous = description
     const next = tempDescription.trim()
-    // Optimistic update: show the new text right away, roll back on error.
     setDescription(next)
     setIsEditing(false)
     setError("")
@@ -46,7 +44,6 @@ export default function ProjectDescription({
 
   return (
     <div className="w-full overflow-hidden rounded-[15px] border border-main/20 bg-white shadow-sm">
-      {/* Шапка панели */}
       <div className="flex w-full items-center justify-between p-4">
         <button
           onClick={() => setIsOpen(!isOpen)}
@@ -58,7 +55,6 @@ export default function ProjectDescription({
         </button>
 
         <div className="flex items-center gap-2">
-          {/* Кнопка редактирования (только когда панель открыта и не в режиме редактирования) */}
           {isOpen && !isEditing && !readOnly && (
             <button
               disabled={isSaving}
@@ -74,7 +70,6 @@ export default function ProjectDescription({
             </button>
           )}
 
-          {/* Кнопка сворачивания/разворачивания */}
           <button
             onClick={() => setIsOpen(!isOpen)}
             className="p-1 text-main-desaturated transition-opacity hover:opacity-80"
@@ -85,7 +80,6 @@ export default function ProjectDescription({
         </div>
       </div>
 
-      {/* Содержимое (раскрывается) */}
       {isOpen && (
         <div className="border-t border-gray-100 p-4 pt-0">
           {isEditing ? (

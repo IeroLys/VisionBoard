@@ -6,9 +6,6 @@ import type { TodoTask } from '@/components/todo-card';
 import { createCanvas, deleteCanvas, renameCanvas } from '@/lib/actions/canvases';
 import { leaveProject, updateProjectDescription } from '@/lib/actions/projects';
 
-// ============================================================================
-// 1. МОКИ ЗАВИСИМОСТЕЙ
-// ============================================================================
 const mockPush = vi.fn();
 const mockReplace = vi.fn();
 const mockRefresh = vi.fn();
@@ -91,9 +88,6 @@ vi.mock('@/components/dialog', () => ({
   ),
 }));
 
-// ============================================================================
-// 2. ТЕСТОВЫЕ ДАННЫЕ
-// ============================================================================
 const mockCanvases = [
   { id: 'c1', title: 'Canvas 1', data: null, tasks: [] as TodoTask[] },
   { id: 'c2', title: 'Canvas 2', data: null, tasks: [] as TodoTask[] },
@@ -109,9 +103,6 @@ const defaultProps = {
   initialCanvases: [] as { id: string; title: string; data: null; tasks: TodoTask[] }[],
 };
 
-// ============================================================================
-// 3. ТЕСТЫ
-// ============================================================================
 describe('Компонент ProjectForm', () => {
   beforeEach(() => {
     vi.clearAllMocks();

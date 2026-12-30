@@ -4,10 +4,7 @@ import { LogOut, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { ConfirmDialog, RenameDialog } from "@/components/dialog"
 
-/**
- * "..." button with a dropdown (rename / delete). Safe to render inside a
- * <Link>: clicks are stopped so they don't trigger navigation.
- */
+
 export default function ItemMenu({
   itemTitle,
   kind,
@@ -16,14 +13,12 @@ export default function ItemMenu({
   onLeave,
 }: {
   itemTitle: string
-  /** Labels for the item type, e.g. { one: "проект", accusative: "проект" }. */
   kind: {
     label: string
     renameTitle: string
     deleteTitle: string
     deleteWarning?: string
   }
-  /** Return an error message to keep the dialog open. */
   onRename?: (title: string) => Promise<string | void>
   onDelete?: () => Promise<string | void>
   onLeave?: () => Promise<string | void>

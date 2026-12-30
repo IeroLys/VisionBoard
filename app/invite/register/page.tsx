@@ -27,7 +27,6 @@ export default async function InviteRegisterPage({
   return (
     <div className="flex min-h-screen w-full items-center justify-center bg-gray-50 p-4">
       <div className="w-full max-w-125 rounded-[25px] border border-main/20 bg-overcast-sky px-8 pt-10 pb-8 text-center shadow-sm">
-        {/* Текст приглашения */}
         <div className="mb-6">
           <p className="mb-2 font-['Inter'] text-[20px] font-light text-black">
             Вас пригласили присоединиться к

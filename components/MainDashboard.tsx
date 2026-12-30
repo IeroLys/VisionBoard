@@ -83,7 +83,6 @@ export default function MainDashboard({
     <div className="flex min-h-screen flex-col items-center bg-gray-50 px-4 py-12">
       <div className="flex w-full max-w-275 flex-col gap-8">
         <div className="flex flex-col items-stretch gap-6 md:flex-row">
-          {/* Аватар профиля */}
           <ProfileAvatar
             initialImage={userImage}
             userName={userName || "Пользователь"}

@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import InviteModal from '../InviteModal';
 
-// 1. Мокаем next/image БЕЗ any
 vi.mock('next/image', () => {
   const MockImage = (props: React.ImgHTMLAttributes<HTMLImageElement>) => (
     <img {...props} alt={props.alt || 'mocked-image'} />
@@ -28,10 +27,8 @@ describe('Компонент InviteModal', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     
-    // ✅ ПРАВИЛЬНЫЙ СПОСОБ МОКАТЬ CLIPBOARD В VITEST
     vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
 
-    // По умолчанию — успешная загрузка участников
     mockGetProjectMembers.mockResolvedValue({
       ok: true,
       data: [
@@ -49,7 +46,6 @@ describe('Компонент InviteModal', () => {
     });
   });
 
-  // ✅ Важно: восстанавливаем оригинальные методы после каждого теста
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -131,7 +127,6 @@ describe('Компонент InviteModal', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 
-  // ✅ ИСПРАВЛЕННЫЙ ТЕСТ: используем waitFor с увеличенным таймаутом вместо FakeTimers
   it('копирует ссылку в буфер обмена и меняет текст кнопки', async () => {
     const user = userEvent.setup();
     mockGenerateInviteToken.mockResolvedValue({ ok: true, data: { token: 'token-1' } });
@@ -145,12 +140,9 @@ describe('Компонент InviteModal', () => {
 
     await user.click(screen.getByRole('button', { name: 'Копировать' }));
 
-    // Проверяем, что вызван clipboard и текст изменился
     expect(navigator.clipboard.writeText).toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Скопировано' })).toBeInTheDocument();
 
-    // Ждем, пока реальный setTimeout в компоненте (2000мс) завершится.
-    // Увеличиваем таймаут waitFor до 2500мс, чтобы дать ему время сработать.
     await waitFor(
       () => {
         expect(screen.getByRole('button', { name: 'Копировать' })).toBeInTheDocument();

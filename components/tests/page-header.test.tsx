@@ -53,14 +53,13 @@ describe('Компонент PageHeader', () => {
   it('не рендерит subtitle, если он не передан', () => {
     const { container } = render(<PageHeader title="Test" />);
     
-    expect(container.querySelector('.flex-col')).toBeTruthy(); // Контейнер заголовка есть
+    expect(container.querySelector('.flex-col')).toBeTruthy(); 
   });
 
   it('имеет корректные размеры иконок (проверка через наличие SVG)', () => {
     render(<PageHeader title="Test" />);
     
-    // Иконки из lucide-react рендерятся как svg
     const svgs = document.querySelectorAll('svg');
-    expect(svgs.length).toBeGreaterThanOrEqual(2); // Как минимум две иконки: Users и Home
+    expect(svgs.length).toBeGreaterThanOrEqual(2); 
   });
 });

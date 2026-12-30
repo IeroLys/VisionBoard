@@ -261,7 +261,6 @@ describe('Компонент CanvasPreview', () => {
 
       const { container } = render(<CanvasPreview data={data} />);
       const rects = container.querySelectorAll('rect');
-      // MAX_OBJECTS = 120
       expect(rects.length).toBeLessThanOrEqual(120);
     });
 
@@ -278,7 +277,6 @@ describe('Компонент CanvasPreview', () => {
 
       const { container } = render(<CanvasPreview data={data} />);
       const polylines = container.querySelectorAll('polyline');
-      // MAX_LINES = 80
       expect(polylines.length).toBeLessThanOrEqual(80);
     });
   });

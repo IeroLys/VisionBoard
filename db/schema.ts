@@ -11,7 +11,7 @@ export type CanvasData = {
     y: number;
     width?: number;
     height?: number;
-    [key: string]: unknown; // Безопасная альтернатива 'any' для text, url, fontSize и т.д.
+    [key: string]: unknown; 
   }[];
   lines: {
     points: { x: number; y: number }[];
@@ -113,7 +113,6 @@ export const accountRelations = relations(account, ({ one }) => ({
   }),
 }));
 
-// ---------- App tables ----------
 
 export const project = pgTable(
   "project",

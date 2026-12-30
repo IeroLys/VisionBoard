@@ -117,17 +117,17 @@ const saveEdit = async (task: TodoTask) => {
     </div>
   )
 
-  // Классы для списка задач
+
   const listClasses = isCanvasPage
     ? "flex flex-col gap-3 px-2 flex-1 overflow-y-auto h-full" // <-- h-full
     : "flex flex-col gap-1 px-2 max-h-[180px] overflow-y-auto scrollbar-hide rounded-[15px]"
 
-  // Классы для строки задачи
+
   const itemClasses = isCanvasPage
     ? "flex items-center gap-3 h-[48px] shrink-0 rounded-md px-2 transition-colors hover:bg-gray-100"
     : "flex items-center gap-3 h-[40px] shrink-0 rounded-md px-2 transition-colors hover:bg-gray-100"
 
-  // Классы для текста задачи
+
   const textClasses = isCanvasPage
     ? "flex-1 text-[20px] font-['Inter']"
     : "flex-1 text-[18px]"
@@ -138,7 +138,6 @@ const saveEdit = async (task: TodoTask) => {
         className={`flex flex-col rounded-[15px] bg-white shadow-sm ${isCanvasPage ? "h-full p-4" : "p-4"}`}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Заголовок To do */}
         <div
           className={`mb-2 flex shrink-0 items-center bg-white ${hideToggle ? "justify-center" : "justify-between"}`}
         >
@@ -158,7 +157,7 @@ const saveEdit = async (task: TodoTask) => {
                 e.stopPropagation()
                 setIsExpanded(!isExpanded)
               }}
-              aria-label={isExpanded ? "Свернуть" : "Развернуть"} // <-- ДОБАВИТЬ ЭТО
+              aria-label={isExpanded ? "Свернуть" : "Развернуть"} 
               className="rounded-full bg-[9FCEFF] p-3 shadow-sm transition-colors hover:bg-[#7cb2eb]"
             >
               {isExpanded ? (
@@ -262,7 +261,6 @@ const saveEdit = async (task: TodoTask) => {
           </>
         )}
 
-        {/* Прогресс-бар */}
         {!hideProgress && (
           <div
             className={`px-2 pt-2 pb-0 text-center ${isCanvasPage ? "mt-auto shrink-0 pt-3" : "mt-2"}`}

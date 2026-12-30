@@ -53,8 +53,6 @@ export default function LoginForm() {
       return
     }
 
-    // Keep the button disabled while navigating; refresh so server
-    // components pick up the new session cookie.
     router.replace("/")
     router.refresh()
   }

@@ -4,9 +4,7 @@ import CanvasEditor from '../CanvasEditor';
 import type { TodoTask } from '@/components/todo-card';
 import '@testing-library/jest-dom/vitest'; 
 
-// ============================================================================
-// 1. МОКИ (Верхнеуровневые - гарантируют отсутствие undefined)
-// ============================================================================
+
 vi.mock('@/lib/actions/canvases', () => ({
   renameCanvas: vi.fn(),
 }));
@@ -15,7 +13,6 @@ const mockSetActiveTool = vi.fn();
 const mockZoomIn = vi.fn();
 const mockZoomOut = vi.fn();
 
-// ✅ ИСПРАВЛЕНО: Абсолютный путь (@/components/...) и правильный синтаксис mockImplementation
 vi.mock('@/components/use-canvas', () => {
   return {
     useCanvas: vi.fn().mockImplementation(() => ({
@@ -55,9 +52,6 @@ vi.mock('@/components/todo-card', () => ({
   default: () => <div data-testid="todo-card">Todo Card</div>,
 }));
 
-// ============================================================================
-// 2. ДАННЫЕ
-// ============================================================================
 const mockTasks: TodoTask[] = [
   { id: 't-1', title: 'Сделать дизайн', completed: false },
   { id: 't-2', title: 'Написать тесты', completed: true },
@@ -72,9 +66,6 @@ const defaultProps = {
   initialLines: [],
 };
 
-// ============================================================================
-// 3. ТЕСТЫ
-// ============================================================================
 describe('CanvasEditor', () => {
   beforeEach(() => {
     vi.clearAllMocks();

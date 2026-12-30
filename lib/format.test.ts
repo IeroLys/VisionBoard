@@ -30,8 +30,6 @@ describe('Утилиты форматирования', () => {
       const isoDate = '2024-01-15T10:00:00.000Z';
       const result = formatDateRu(isoDate);
       
-      // Intl.DateTimeFormat с month: "long" вернет что-то вроде "15 января 2024 г."
-      // Используем toContain для надежности, так как пробелы могут быть неразрывными (nbsp)
       expect(result).toContain('15');
       expect(result.toLowerCase()).toContain('января');
       expect(result).toContain('2024');

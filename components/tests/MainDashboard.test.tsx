@@ -7,9 +7,6 @@ type ActionResult<T> =
   | { ok: true; data: T }
   | { ok: false; error: string };
 
-// ============================================================================
-// 1. МОКИ ЗАВИСИМОСТЕЙ
-// ============================================================================
 
 vi.mock('@/lib/actions/projects', () => ({
   createProject: vi.fn(),
@@ -30,7 +27,6 @@ vi.mock('@/lib/format', () => ({
   },
 }));
 
-// 3. Мокаем ProfileAvatar (новая фича Маши)
 vi.mock('@/components/ProfileAvatar', () => ({
   default: ({ userName, size }: { userName: string; size: number }) => (
     <div data-testid="profile-avatar" style={{ width: size, height: size }}>
@@ -39,7 +35,6 @@ vi.mock('@/components/ProfileAvatar', () => ({
   ),
 }));
 
-// 4. Мокаем дочерние компоненты
 vi.mock('@/components/create-project', () => ({
   default: ({ onCreate, onClose }: { onCreate: (name: string) => void; onClose: () => void }) => (
     <div data-testid="create-project-modal" role="dialog">
@@ -89,9 +84,6 @@ vi.mock('@/components/LogoutButton', () => ({
   default: () => <button aria-label="Выйти">Mocked Logout</button>,
 }));
 
-// ============================================================================
-// 2. ТЕСТОВЫЕ ДАННЫЕ
-// ============================================================================
 
 const mockProjects = [
   {
@@ -120,9 +112,6 @@ const mockProjects = [
   },
 ];
 
-// ============================================================================
-// 3. ТЕСТЫ
-// ============================================================================
 
 describe('Компонент MainDashboard', () => {
   beforeEach(() => {

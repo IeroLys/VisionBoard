@@ -14,9 +14,9 @@ type Props = {
   className?: string;
 };
 
-const MAX_SOURCE_BYTES = 10 * 1024 * 1024; // 10 МБ — исходный файл
-const MAX_DIMENSION = 512; // px по большей стороне
-const MAX_OUTPUT_BYTES = 1.5 * 1024 * 1024; // 1.5 МБ — после сжатия
+const MAX_SOURCE_BYTES = 10 * 1024 * 1024; 
+const MAX_DIMENSION = 512; 
+const MAX_OUTPUT_BYTES = 1.5 * 1024 * 1024; 
 const ALLOWED_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
 async function fileToResizedDataUrl(file: File): Promise<string> {
@@ -121,7 +121,6 @@ export default function ProfileAvatar({
         style={{ width: size, height: size }}
       >
         {image ? (
-          // eslint-disable-next-line @next/next/no-img-element
           <img
             src={image}
             alt={userName}

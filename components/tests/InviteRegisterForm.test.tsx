@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import InviteRegisterForm from '../InviteRegisterForm';
 
-// 1. Мокаем next/navigation
 const mockPush = vi.fn();
 const mockRefresh = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -13,7 +12,6 @@ vi.mock('next/navigation', () => ({
   }),
 }));
 
-// 2. Мокаем authClient
 const mockSignUpEmail = vi.fn();
 vi.mock('@/lib/auth-client', () => ({
   authClient: {
@@ -54,7 +52,7 @@ describe('Компонент InviteRegisterForm', () => {
 
     await user.type(screen.getByLabelText('Введите имя:'), 'Иван');
     await user.type(screen.getByLabelText('Введите email:'), 'ivan@test.com');
-    await user.type(screen.getByLabelText('Придумайте пароль:'), '12345'); // 5 символов
+    await user.type(screen.getByLabelText('Придумайте пароль:'), '12345'); 
 
     await user.click(screen.getByRole('button', { name: 'Зарегистрироваться' }));
 
@@ -66,11 +64,9 @@ describe('Компонент InviteRegisterForm', () => {
     const user = userEvent.setup();
     render(<InviteRegisterForm />);
 
-    // Вызываем ошибку
     await user.click(screen.getByRole('button', { name: 'Зарегистрироваться' }));
     expect(screen.getByText('Пожалуйста, заполните все поля')).toBeInTheDocument();
 
-    // Начинаем вводить имя — ошибка должна исчезнуть
     await user.type(screen.getByLabelText('Введите имя:'), 'И');
     expect(screen.queryByText('Пожалуйста, заполните все поля')).not.toBeInTheDocument();
   });
@@ -152,7 +148,7 @@ describe('Компонент InviteRegisterForm', () => {
   it('использует fallback-сообщение, если error.message отсутствует', async () => {
     const user = userEvent.setup();
     mockSignUpEmail.mockResolvedValue({
-      error: { code: 'UNKNOWN_ERROR' }, // нет message
+      error: { code: 'UNKNOWN_ERROR' }, 
     });
 
     render(<InviteRegisterForm />);
