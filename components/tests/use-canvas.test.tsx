@@ -82,11 +82,13 @@ function TestHarness({
     onApiReady(api);
   }, [api, onApiReady]);
 
-  return (
-    <div data-testid="viewport" ref={api.viewportRef}>
-      <CanvasStage {...api} />
-    </div>
-  );
+const { viewportRef, ...stageProps } = api;
+
+return (
+  <div data-testid="viewport" ref={viewportRef}>
+    <CanvasStage {...stageProps} viewportRef={viewportRef} />
+  </div>
+);
 }
 
 describe('useCanvas & CanvasStage', () => {
