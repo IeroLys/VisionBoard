@@ -22,7 +22,7 @@ export async function updateUserAvatar(
     return { ok: false, error: "Некорректный формат изображения" };
   }
 
-  const mime = base64DataUrl.slice(5, base64DataUrl.indexOf(";"));
+  const mime = base64DataUrl.slice(5, base64DataUrl.indexOf(";")).toLowerCase();
   if (!ALLOWED_MIME.has(mime)) {
     return { ok: false, error: "Неподдерживаемый тип изображения" };
   }

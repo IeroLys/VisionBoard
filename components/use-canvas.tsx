@@ -63,6 +63,7 @@ export function useCanvas(canvasId: string, readOnly: boolean, initialObjects: C
   // ---------- автосохранение ----------
   const pending = useRef<Scene | null>(null);
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const [saveError, setSaveError] = useState(false);
   const flush = useCallback(async () => {
     const data = pending.current;
     if (!data) return;
@@ -72,13 +73,23 @@ export function useCanvas(canvasId: string, readOnly: boolean, initialObjects: C
       .then(async () => {
         try {
           const res = await saveCanvasData(canvasId, data);
-          if (!res.ok) console.error("Ошибка сохранения:", res.error);
+          if (!res.ok) {
+            setSaveError(true);
+            console.error("Ошибка сохранения:", res.error);
+            return;
+          }
+          setSaveError(false);
         } catch (e) {
+          setSaveError(true);
           console.error("Ошибка сохранения:", e);
         }
       });
     await saveQueue.current;
   }, [canvasId]);
+  const retrySave = useCallback(() => {
+    pending.current = sceneRef.current;
+    void flush();
+  }, [flush]);
   useEffect(() => {
     sceneRef.current = h.present;
     if (readOnly || h.present === initialScene.current) return;
@@ -422,6 +433,7 @@ export function useCanvas(canvasId: string, readOnly: boolean, initialObjects: C
 
   return {
     readOnly, objects, view, viewportRef, stageRef, canvasRef, actions, isPanning, commit, addAtCenter,
+    saveError, retrySave,
     commentDraft, setCommentDraft, saveComment, cancelComment,
     activeTool, setActiveTool, selectedId, brushColor, setBrushColor, brushSize, setBrushSize,
     textInput, textareaRef, ignoreBlurRef, textSettings, fontSizeInput, setFontSizeInput,

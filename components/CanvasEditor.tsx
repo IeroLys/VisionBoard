@@ -70,6 +70,7 @@ export default function CanvasEditor({
     brushSize, setBrushSize, textSettings, fontSizeInput, setFontSizeInput, ignoreBlurRef,
     handleEditText, applyFontSize, handleSettingsChange, fileInputRef, handleImageButtonClick,
     handleFileChange, handleUndo, handleRedo, canUndo, canRedo, percent, zoomIn, zoomOut,
+    saveError, retrySave,
   } = c;
 
   const taskCounter = initialTasks.length;
@@ -151,6 +152,23 @@ export default function CanvasEditor({
           </div>
         </div>
       </div>
+
+      {saveError && !readOnly && (
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="absolute bottom-24 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-xl bg-red-700 px-4 py-3 text-sm text-white shadow-lg"
+        >
+          <span>Не удалось сохранить изменения</span>
+          <button
+            type="button"
+            onClick={retrySave}
+            className="rounded-md bg-white/20 px-3 py-1 font-medium hover:bg-white/30"
+          >
+            Повторить
+          </button>
+        </div>
+      )}
 
       <div className={`absolute bottom-6 -translate-x-1/2 w-[600px] bg-[#6B78E5] rounded-[15px] px-8 py-2 flex items-center justify-evenly shadow-lg z-30 transition-all duration-300 ${isTodoOpen ? "left-[calc(50%-190px)]" : "left-1/2"}`}>
         <Link href={`/project/${projectId}`} className="p-2 bg-white/20 hover:bg-white/40 rounded-md transition-colors text-white" title="Назад к проекту">
