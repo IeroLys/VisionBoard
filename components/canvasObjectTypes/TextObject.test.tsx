@@ -1,17 +1,7 @@
 import { render } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
-import TextObject from './TextObject'; 
-import type { TextObjectType } from './types'; 
-
-vi.mock('dompurify', () => ({
-  default: {
-    sanitize: (html: string) => {
-      let clean = html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
-      clean = clean.replace(/\s+on\w+\s*=\s*["'][^"']*["']/gi, '');
-      return clean;
-    },
-  },
-}));
+import { describe, it, expect } from 'vitest';
+import TextObject from './TextObject';
+import type { TextObjectType } from './types';
 
 describe('Компонент TextObject', () => {
   const baseTextObj: TextObjectType = {
@@ -40,7 +30,7 @@ describe('Компонент TextObject', () => {
       whiteSpace: 'pre-wrap',
       userSelect: 'none',
     });
-    expect(textDiv.innerHTML).toContain('Привет, мир!');
+    expect(textDiv.textContent).toBe('Привет, мир!');
   });
 
   it('применяет жирный шрифт (bold)', () => {
@@ -86,7 +76,7 @@ describe('Компонент TextObject', () => {
     });
   });
 
-  it('санитизирует HTML: удаляет опасные теги (script)', () => {
+  it('React экранирует HTML-теги (XSS защита)', () => {
     const xssObj: TextObjectType = {
       ...baseTextObj,
       text: '<script>alert("XSS")</script>Безопасный текст',
@@ -94,24 +84,12 @@ describe('Компонент TextObject', () => {
     const { container } = render(<TextObject obj={xssObj} />);
     const textDiv = container.firstChild as HTMLElement;
 
-    expect(textDiv.innerHTML).not.toContain('<script>');
-    expect(textDiv.innerHTML).toContain('Безопасный текст');
+    expect(textDiv.textContent).toContain('<script>alert("XSS")</script>');
+    expect(textDiv.textContent).toContain('Безопасный текст');
+    expect(textDiv.querySelector('script')).toBeNull();
   });
 
-  it('санитизирует HTML: сохраняет разрешённые теги (b, i, u)', () => {
-    const htmlObj: TextObjectType = {
-      ...baseTextObj,
-      text: '<b>Жирный</b> <i>курсив</i> <u>подчёркнутый</u>',
-    };
-    const { container } = render(<TextObject obj={htmlObj} />);
-    const textDiv = container.firstChild as HTMLElement;
-
-    expect(textDiv.innerHTML).toContain('<b>Жирный</b>');
-    expect(textDiv.innerHTML).toContain('<i>курсив</i>');
-    expect(textDiv.innerHTML).toContain('<u>подчёркнутый</u>');
-  });
-
-  it('санитизирует HTML: удаляет атрибуты, кроме style', () => {
+  it('React экранирует HTML-атрибуты', () => {
     const attrObj: TextObjectType = {
       ...baseTextObj,
       text: '<span onclick="alert(1)" style="color:red;">Текст</span>',
@@ -119,9 +97,8 @@ describe('Компонент TextObject', () => {
     const { container } = render(<TextObject obj={attrObj} />);
     const textDiv = container.firstChild as HTMLElement;
 
-    expect(textDiv.innerHTML).not.toContain('onclick');
-    expect(textDiv.innerHTML).toContain('<span');
-    expect(textDiv.innerHTML).toContain('style="color:red;"');
+    expect(textDiv.textContent).toContain('<span onclick="alert(1)" style="color:red;">Текст</span>');
+    expect(textDiv.querySelector('span')).toBeNull();
   });
 
   it('корректно обрабатывает пустой текст', () => {
@@ -130,6 +107,18 @@ describe('Компонент TextObject', () => {
     const textDiv = container.firstChild as HTMLElement;
 
     expect(textDiv).toBeInTheDocument();
-    expect(textDiv.innerHTML).toBe('');
+    expect(textDiv.textContent).toBe('');
+  });
+
+  it('сохраняет переносы строк через whiteSpace: pre-wrap', () => {
+    const multilineObj: TextObjectType = {
+      ...baseTextObj,
+      text: 'Строка 1\nСтрока 2\nСтрока 3',
+    };
+    const { container } = render(<TextObject obj={multilineObj} />);
+    const textDiv = container.firstChild as HTMLElement;
+
+    expect(textDiv.textContent).toBe('Строка 1\nСтрока 2\nСтрока 3');
+    expect(textDiv).toHaveStyle({ whiteSpace: 'pre-wrap' });
   });
 });

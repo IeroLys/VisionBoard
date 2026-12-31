@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import DOMPurify from "dompurify";
+//import DOMPurify from "dompurify";
 import { Square, Circle, Triangle } from "lucide-react";
 import { saveCanvasData } from "@/lib/actions/canvases";
 import ObjectWrapper, { type ObjectActions } from "@/components/canvasObjectTypes/ObjectWrapper";
@@ -202,7 +202,7 @@ export function useCanvas(canvasId: string, readOnly: boolean, initialObjects: C
 
   useEffect(() => {
     if (!textInput || !textareaRef.current) return;
-    textareaRef.current.innerHTML = DOMPurify.sanitize(textInput.html);
+    textareaRef.current.textContent = textInput.html;
     focusText(textInput.caret);
   }, [textInput]);
 
@@ -217,9 +217,8 @@ export function useCanvas(canvasId: string, readOnly: boolean, initialObjects: C
   const handleSaveText = () => {
     const t = textRef.current;
     if (!t) return;
-    const raw = (textareaRef.current?.innerHTML ?? "").replace(/<(div|p)[^>]*>/gi, "<br>").replace(/<\/(div|p)>/gi, "");
-    const text = DOMPurify.sanitize(raw, { ALLOWED_TAGS: ["span", "br", "b", "i", "u", "strong", "em"], ALLOWED_ATTR: ["style"] });
-    const empty = !text.replace(/<[^>]*>|&nbsp;/g, "").trim();
+    const text = (textareaRef.current?.innerText ?? "").replace(/\u00a0/g, " ");
+    const empty = !text.trim();
     const id = t.id ?? crypto.randomUUID();
     closeText();
     commit((s) => {
