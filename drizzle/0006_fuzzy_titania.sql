@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "canvas_project_title_lower_idx" ON "canvas" USING btree ("project_id",lower("title"));

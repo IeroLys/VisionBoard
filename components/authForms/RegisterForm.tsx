@@ -65,7 +65,7 @@ export default function RegisterForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-[clamp(0.65rem,1.4vh,1rem)]">
       <FormError message={errors.general} />
 
       <AuthField

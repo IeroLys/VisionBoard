@@ -29,9 +29,9 @@ export default function LogoutButton() {
       disabled={isLoading}
       aria-label="Выйти"
       title="Выйти"
-      className="rounded-[15px] bg-white p-3 text-black shadow-sm transition-shadow hover:text-main-desaturated hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60"
+      className="rounded-[15px] bg-white p-[clamp(0.5rem,1vh,0.75rem)] text-black shadow-sm transition-shadow hover:text-main-desaturated hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60"
     >
-      <LogOut size={38} />
+      <LogOut className="h-[clamp(1.5rem,3vh,2.375rem)] w-[clamp(1.5rem,3vh,2.375rem)]" />
     </button>
   )
 }
