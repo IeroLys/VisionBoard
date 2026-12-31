@@ -188,7 +188,6 @@ describe('Компонент CanvasPreview', () => {
     it('рендерит иконку комментария и текст', () => {
       const { container } = render(<CanvasPreview data={commentObject} />);
       const rects = container.querySelectorAll('rect');
-      // Первый rect — иконка комментария
       expect(rects.length).toBeGreaterThanOrEqual(1);
       expect(rects[0]?.getAttribute('fill')).toBe('#F59E0B');
 
@@ -227,7 +226,6 @@ describe('Компонент CanvasPreview', () => {
 
       const viewBox = svg?.getAttribute('viewBox');
       expect(viewBox).toBeDefined();
-      // viewBox должен содержать 4 числа
       const parts = viewBox?.split(' ').map(Number);
       expect(parts).toHaveLength(4);
       expect(parts!.every((n) => !Number.isNaN(n))).toBe(true);

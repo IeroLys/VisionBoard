@@ -39,7 +39,7 @@ describe('Компонент CreateCanvasModal', () => {
 
     expect(await screen.findByText('Пожалуйста, введите название холста')).toBeInTheDocument();
     expect(mockOnCreate).not.toHaveBeenCalled();
-    expect(mockOnClose).not.toHaveBeenCalled(); // Модалка остается открытой
+    expect(mockOnClose).not.toHaveBeenCalled();
   });
 
   it('показывает ошибку при попытке создать холст с существующим именем (регистронезависимо)', async () => {
@@ -122,7 +122,6 @@ describe('Компонент CreateCanvasModal', () => {
     expect(button).toBeDisabled();
     expect(button).toHaveTextContent('Создание...');
 
-    // Разрешаем промис, чтобы завершить тест и снять блокировку
     resolvePromise!();
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /создать/i })).not.toBeDisabled();
@@ -145,7 +144,6 @@ describe('Компонент CreateCanvasModal', () => {
     
     const overlay = screen.getByRole('dialog');
     
-    // Симулируем клик именно по фону (target === currentTarget)
     fireEvent.mouseDown(overlay, { target: overlay });
     expect(mockOnClose).toHaveBeenCalledTimes(1);
   });

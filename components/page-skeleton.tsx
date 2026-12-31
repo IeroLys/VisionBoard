@@ -1,4 +1,3 @@
-/** Loading placeholder in the same layout as the app pages. */
 export default function PageSkeleton({ cards = 3 }: { cards?: number }) {
   return (
     <div

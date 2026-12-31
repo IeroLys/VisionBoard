@@ -36,12 +36,12 @@ describe('Компонент PageSkeleton', () => {
   });
 
   it('рендерит скелетон заголовка с правильными классами', () => {
-    const { container } = render(<PageSkeleton />);
-    
-    const headerSkeleton = container.querySelector('.h-\\[160px\\].bg-overcast-sky');
-    expect(headerSkeleton).toBeInTheDocument();
-    
-    const bars = container.querySelectorAll('.bg-white\\/70.rounded-full');
-    expect(bars.length).toBe(2);
-  });
+  const { container } = render(<PageSkeleton />);
+  
+  const headerSkeleton = container.querySelector('.h-\\[clamp\\(120px\\,16vh\\,170px\\)\\].bg-overcast-sky');
+  expect(headerSkeleton).toBeInTheDocument();
+  
+  const bars = container.querySelectorAll('.bg-white\\/70.rounded-full');
+  expect(bars.length).toBe(2);
+});
 });

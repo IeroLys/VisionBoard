@@ -1,10 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { isCanvasData } from "@/lib/canvas-validation"
 
-// ============================================================================
-// 1. ТЕСТОВЫЕ ДАННЫЕ
-// ============================================================================
-
 const validEmptyData = { objects: [], lines: [] };
 
 const validRectangle = {
@@ -76,10 +72,6 @@ const validLine = {
   color: "#000000",
   size: 3,
 };
-
-// ============================================================================
-// 2. ТЕСТЫ
-// ============================================================================
 
 describe("isCanvasData", () => {
   describe("Базовые проверки структуры", () => {
@@ -329,7 +321,7 @@ describe("isCanvasData", () => {
         objects: [{ ...validText, text: "" }],
         lines: [],
       };
-      expect(isCanvasData(data)).toBe(true); // пустой текст допустим
+      expect(isCanvasData(data)).toBe(true); 
     });
 
     it("отклоняет текст со слишком длинной строкой", () => {
@@ -598,8 +590,6 @@ describe("isCanvasData", () => {
 
   describe("Общий размер данных", () => {
     it("отклоняет данные больше 8MB", () => {
-  // Создаём много текста, чтобы превысить лимит 8MB
-  // 200 объектов × 50_000 символов = 10MB текста + JSON-оверхед ≈ 12-15MB
   const objects = Array.from({ length: 200 }, (_, i) => ({
     id: `obj-${i}`,
     type: "text",

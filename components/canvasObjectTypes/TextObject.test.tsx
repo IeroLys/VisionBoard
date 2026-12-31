@@ -106,7 +106,6 @@ describe('Компонент TextObject', () => {
     const { container } = render(<TextObject obj={htmlObj} />);
     const textDiv = container.firstChild as HTMLElement;
 
-    // Благодаря моку, теги гарантированно останутся
     expect(textDiv.innerHTML).toContain('<b>Жирный</b>');
     expect(textDiv.innerHTML).toContain('<i>курсив</i>');
     expect(textDiv.innerHTML).toContain('<u>подчёркнутый</u>');

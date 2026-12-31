@@ -8,7 +8,6 @@ describe('Компонент AddTaskModal', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    // По умолчанию onAdd успешно завершается без ошибок (возвращает void)
     mockOnAdd.mockResolvedValue(undefined);
   });
 
@@ -30,7 +29,6 @@ describe('Компонент AddTaskModal', () => {
     expect(mockOnClose).toHaveBeenCalledTimes(1);
   });
 
-  // ТРЕБОВАНИЕ 2: При нажатии кнопки "добавить" без введения текста должно выводиться сообщение, туду не появится, модалка висит
   it('показывает ошибку и не вызывает onAdd/onClose при попытке добавить задачу с пустым именем', async () => {
     render(
       <AddTaskModal onClose={mockOnClose} onAdd={mockOnAdd} />
@@ -44,7 +42,6 @@ describe('Компонент AddTaskModal', () => {
     expect(mockOnClose).not.toHaveBeenCalled(); // Модальное окно остается открытым
   });
 
-  // ТРЕБОВАНИЕ 1: При нажатии кнопки "добавить" модальное окно закрывается, туду добавилось
   it('успешно вызывает onAdd с обрезанным (trimmed) именем и закрывает модалку', async () => {
     render(
       <AddTaskModal onClose={mockOnClose} onAdd={mockOnAdd} />
@@ -58,7 +55,6 @@ describe('Компонент AddTaskModal', () => {
 
     expect(mockOnAdd).toHaveBeenCalledWith('Новая важная задача');
     
-    // Ожидаем, что onClose будет вызван после успешного завершения onAdd
     await waitFor(() => {
       expect(mockOnClose).toHaveBeenCalledTimes(1);
     });
@@ -112,7 +108,6 @@ describe('Компонент AddTaskModal', () => {
     expect(button).toBeDisabled();
     expect(button).toHaveTextContent('Добавление...');
 
-    // Разрешаем промис, чтобы завершить тест
     resolvePromise!();
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /добавить/i })).not.toBeDisabled();
@@ -133,10 +128,9 @@ describe('Компонент AddTaskModal', () => {
       <AddTaskModal onClose={mockOnClose} onAdd={mockOnAdd} />
     );
     
-    // Находим внешний div, который является фоном (role="dialog" - это он же или его родитель)
+
     const overlay = screen.getByRole('dialog');
     
-    // Симулируем клик именно по фону (target === currentTarget)
     fireEvent.mouseDown(overlay, { target: overlay });
     expect(mockOnClose).toHaveBeenCalledTimes(1);
   });
